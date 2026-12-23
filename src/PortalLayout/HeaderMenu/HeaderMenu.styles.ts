@@ -14,6 +14,8 @@ export const useHeaderMenuStyle = createEzStyle(
       padding: `0 ${token.padding}px`,
       display: 'flex',
       alignItems: 'center',
+      height: '100%',
+      lineHeight: 'normal',
       color: token.colorText,
       width: 'auto',
       gap: token.margin,
@@ -21,6 +23,8 @@ export const useHeaderMenuStyle = createEzStyle(
       '.portal_header_menu_extra': {
         display: 'flex',
         alignItems: 'center',
+        minWidth: 0,
+        lineHeight: 'normal',
       },
 
       '.portal_header_menu_userinfo': {

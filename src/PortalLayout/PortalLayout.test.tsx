@@ -2498,12 +2498,30 @@ describe('PortalLayout', () => {
       .map((el) => el.textContent || '')
       .join('\n');
 
-    expect(allStyles).toMatch(/\.portal_layout_logo\{[^}]*justify-content:center/);
+    expect(allStyles).toMatch(/--portal-header-height:64px;--portal-logo-height:64px/);
+    expect(allStyles).toMatch(
+      /\.portal_layout_logo\{[^}]*box-sizing:border-box[^}]*justify-content:center[^}]*border-bottom:1px solid var\(--portal-logo-divider\)/,
+    );
     expect(allStyles).toMatch(
       /\.portal_layout_brand\{[^}]*justify-content:center[^}]*max-width:100%/,
     );
     expect(allStyles).toMatch(
       /\.portal_layout_logo_txt\{[^}]*flex:0 1 auto[^}]*min-width:0/,
+    );
+    expect(allStyles).toMatch(
+      /\.portal_layout_header_row\{[^}]*line-height:normal[^}]*\}/,
+    );
+    expect(allStyles).not.toMatch(
+      /\.portal_layout_header_row\{[^}]*border-bottom:/,
+    );
+    expect(allStyles).toMatch(
+      /\.portal_layout_sider_switch_button\{[^}]*height:100%[^}]*display:flex[^}]*align-items:center[^}]*justify-content:center/,
+    );
+    expect(allStyles).toMatch(
+      /\.portal_top_tab_bar\{[^}]*display:flex[^}]*align-items:center[^}]*height:100%[^}]*line-height:normal/,
+    );
+    expect(allStyles).toMatch(
+      /\.portal_header_menu_box\{[^}]*height:100%[^}]*line-height:normal/,
     );
   });
 });

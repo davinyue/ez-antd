@@ -70,12 +70,13 @@ export const usePortalLayoutStyle = createEzStyle(
           '--portal-sidebar-width': '268px',
           '--portal-sidebar-collapsed-width': '80px',
           '--portal-header-height': '64px',
-          '--portal-logo-height': '72px',
+          '--portal-logo-height': '64px',
           '--portal-theme-switch-height': '64px',
 
           '--portal-page-bg': palette.pageBg,
           '--portal-card-bg': palette.cardBg,
           '--portal-border-color': palette.borderColor,
+          '--portal-logo-divider': isDark ? palette.borderColor : 'rgba(255, 255, 255, 0.1)',
           '--portal-primary': token.colorPrimary,
           '--portal-sidebar-bg': palette.darkSidebarBg,
           '--portal-sidebar-panel': palette.darkSidebarPanel,
@@ -104,11 +105,14 @@ export const usePortalLayoutStyle = createEzStyle(
           },
 
           '.portal_layout_logo': {
+            flex: '0 0 auto',
             height: 'var(--portal-logo-height)',
+            boxSizing: 'border-box',
             padding: `0 ${token.paddingSM}px`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            borderBottom: '1px solid var(--portal-logo-divider)',
             transition:
               'padding var(--portal-collapse-transition), height var(--portal-collapse-transition)',
           },
@@ -137,6 +141,7 @@ export const usePortalLayoutStyle = createEzStyle(
             flexShrink: 0,
 
             img: {
+              display: 'block',
               width: '70%',
               height: '70%',
               objectFit: 'contain',
@@ -169,7 +174,7 @@ export const usePortalLayoutStyle = createEzStyle(
           },
 
           '.portal_layout_system_container': {
-            padding: `0 ${token.paddingSM}px ${token.paddingSM}px`,
+            padding: `${token.paddingSM}px`,
             transition: 'padding var(--portal-collapse-transition)',
           },
 
@@ -451,7 +456,7 @@ export const usePortalLayoutStyle = createEzStyle(
           },
 
           [`.${antPrefixCls}-layout-sider-collapsed .portal_layout_system_container`]: {
-            padding: `0 10px ${token.paddingSM}px`,
+            padding: `${token.paddingSM}px 10px`,
           },
 
           [`.${antPrefixCls}-layout-sider-collapsed .portal_layout_logo`]: {
@@ -556,6 +561,7 @@ export const usePortalLayoutStyle = createEzStyle(
               zIndex: 9,
               transition: 'width var(--portal-collapse-transition)',
               padding: 0,
+              boxSizing: 'border-box',
               display: 'flex',
               justifyContent: 'space-between',
               height: 'var(--portal-header-height)',
@@ -573,12 +579,13 @@ export const usePortalLayoutStyle = createEzStyle(
               gap: token.marginSM,
               height: '100%',
               width: '100%',
-              borderBottom: `1px solid ${token.colorBorderSecondary}`,
+              lineHeight: 'normal',
             },
 
             '.portal_layout_header_left': {
               display: 'flex',
               alignItems: 'center',
+              height: '100%',
               minWidth: 0,
               flex: '1 1 auto',
             },
@@ -604,9 +611,10 @@ export const usePortalLayoutStyle = createEzStyle(
 
             '.portal_layout_sider_switch_button': {
               width: 'var(--portal-header-height)',
-              height: 'var(--portal-header-height)',
-              lineHeight: 'var(--portal-header-height)',
-              textAlign: 'center',
+              height: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
               fontSize: 18,
               cursor: 'pointer',
               transition: `all ${token.motionDurationMid} ease`,
@@ -626,6 +634,7 @@ export const usePortalLayoutStyle = createEzStyle(
           },
 
           '&.portal_layout_theme_light': {
+            '--portal-logo-divider': palette.lightSiderDivider,
             '--portal-sidebar-bg': palette.lightSidebarBg,
             '--portal-sidebar-panel': palette.lightSidebarPanel,
             '--portal-sidebar-panel-border': palette.lightSidebarPanelBorder,

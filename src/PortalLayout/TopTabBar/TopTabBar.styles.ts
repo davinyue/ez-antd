@@ -9,6 +9,11 @@ export const useTopTabBarStyle = createEzStyle('PortalTopTabBar', ({ token, isDa
 
   return {
     '.portal_top_tab_bar': {
+      display: 'flex',
+      alignItems: 'center',
+      height: '100%',
+      boxSizing: 'border-box',
+      lineHeight: 'normal',
       padding: '6px 0 6px 8px',
       overflowX: 'auto',
       overflowY: 'hidden',
