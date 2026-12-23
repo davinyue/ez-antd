@@ -151,6 +151,9 @@ describe('AppLayout CSS-in-JS 主题适配', () => {
     expectScopedSelector(cssText, siderHash, 'app_sider_menu');
     expect(cssText).toContain('#722ed1');
     expect(cssText).toContain('rgba(114, 46, 209');
+    expect(cssText).toMatch(/\.app_layout_logo\{[^}]*height:64px[^}]*box-sizing:border-box[^}]*border-bottom:1px solid/);
+    expect(cssText).toMatch(/\.app_layout_logo_txt\{[^}]*padding-top:2px[^}]*line-height:1\.25[^}]*display:inline-flex[^}]*align-items:center/);
+    expect(cssText).toMatch(/\.ant-layout-sider-dark\s+\.app_layout_logo\{[^}]*border-bottom-color:/);
     expect(cssText).not.toContain('fadeRightIn___2_LaH');
   });
 
@@ -2064,5 +2067,58 @@ describe('AppLayout CSS-in-JS 主题适配', () => {
     });
     window.dispatchEvent(handshakeAfterRemount);
     expect(childWindowAfterRemount.postMessage).not.toHaveBeenCalled();
+  });
+
+  it('移动端顶部仅展示图标并为扩展区提供弹性宽度与防遮挡样式', () => {
+    const cache = createCache();
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 390,
+    });
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('max-width: 575px') || query.includes('max-width: 767px'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    const { container } = render(
+      <StyleProvider cache={cache}>
+        <ConfigProvider value={{}}>
+          <MemoryRouter initialEntries={['/dashboard']}>
+            <AppLayout
+              menus={sampleMenus}
+              appName="VOUCHER-BRIDGE"
+              headerExtra={<div>530000 | 2026</div>}
+              userInfo={{ userName: 'tester' }}
+            >
+              <div>内容</div>
+            </AppLayout>
+          </MemoryRouter>
+        </ConfigProvider>
+      </StyleProvider>,
+    );
+
+    const mobileBrand = container.querySelector('.app_layout_mobile_brand');
+    const mobileIcon = container.querySelector('.app_layout_mobile_brand_icon');
+    expect(mobileBrand).not.toBeNull();
+    expect(mobileBrand).toHaveAttribute('title', 'VOUCHER-BRIDGE');
+    expect(mobileIcon).toHaveAttribute('alt', 'VOUCHER-BRIDGE');
+    expect(container.querySelector('.app_layout_mobile_brand_txt')).toBeNull();
+
+    const cssText = extractStyle(cache, true);
+    expect(cssText).not.toContain('app_layout_mobile_brand_txt');
+    expect(cssText).toMatch(/\.app_layout_mobile\s+\.app_layout_container\s+\.app_layout_container_header_normal\{[^}]*height:56px[^}]*line-height:56px/);
+    expect(cssText).toMatch(/\.app_layout_mobile\s+\.app_layout_mobile_brand\{[^}]*flex:0 0 auto/);
+    expect(cssText).toMatch(/\.app_layout_mobile\s+\.app_layout_header_box\{[^}]*flex:1 1 auto/);
+    expect(cssText).toMatch(/\.app_layout_mobile\s+\.app_layout_header_box\s+\.app_layout_header_menu\{[^}]*flex:1 1 auto[^}]*height:100%[^}]*overflow:hidden/);
+    expect(cssText).toMatch(/\.app_layout_mobile\s+\.app_layout_header_box\s+\.app_layout_header_extra\{[^}]*max-width:100%/);
+    expect(cssText).toMatch(/\.app_layout_header_box\s+\.app_layout_header_extra\{[^}]*display:flex[^}]*align-items:center[^}]*line-height:normal/);
+    expect(cssText).toMatch(/\.app_layout_mobile\s+\.app_layout_header_box\s+\.app_layout_header_userinfo\{[^}]*flex:0 0 auto/);
   });
 });

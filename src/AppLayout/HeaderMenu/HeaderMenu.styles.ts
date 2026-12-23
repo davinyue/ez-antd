@@ -29,7 +29,10 @@ export const useHeaderMenuStyle = createEzStyle('HeaderMenu', ({ token }) => ({
     },
 
     '.app_layout_header_extra': {
+      display: 'flex',
+      alignItems: 'center',
       minWidth: 0,
+      lineHeight: 'normal',
     },
 
     '.app_layout_header_userinfo': {

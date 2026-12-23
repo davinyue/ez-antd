@@ -404,13 +404,12 @@ const AppLayoutInner: React.FC<AppLayoutInnerProps> = ({
         <div className={getContentClass()}>
           <Header className={getHeaderClass()} style={{ padding: 0 }}>
             {isMobile ? (
-              <div className='app_layout_mobile_brand'>
+              <div className='app_layout_mobile_brand' title={appName || undefined}>
                 <img
                   className='app_layout_mobile_brand_icon'
                   src={appIcon}
-                  alt='logo'
+                  alt={appName || 'logo'}
                 />
-                <div className='app_layout_mobile_brand_txt'>{appName}</div>
               </div>
             ) : (
               <div className='app_layout_sider_switch_button'>

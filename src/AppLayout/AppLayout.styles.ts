@@ -28,10 +28,12 @@ export const useAppLayoutStyle = createEzStyle(
 
       '.app_layout_logo_txt': {
         marginLeft: 10,
-        verticalAlign: 'text-bottom',
+        paddingTop: 2,
         fontSize: 16,
+        lineHeight: 1.25,
         textTransform: 'uppercase',
-        display: 'inline-block',
+        display: 'inline-flex',
+        alignItems: 'center',
         fontWeight: 700,
         letterSpacing: '0.5px',
         whiteSpace: 'nowrap',
@@ -97,12 +99,20 @@ export const useAppLayoutStyle = createEzStyle(
 
       '.app_layout_logo': {
         zIndex: 1,
+        flex: '0 0 auto',
         height: 64,
+        boxSizing: 'border-box',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         padding: '0 24px',
         backgroundColor: 'transparent',
+        borderBottom: `1px solid ${palette.lightSiderDivider}`,
+
+        '> img': {
+          display: 'block',
+          flex: '0 0 auto',
+        },
       },
 
       '.app_layout_menu_container': {
@@ -217,9 +227,10 @@ export const useAppLayoutStyle = createEzStyle(
         '.app_layout_sider_switch_button': {
           width: 64,
           flex: '0 0 64px',
-          height: 64,
-          lineHeight: '64px',
-          textAlign: 'center',
+          height: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
           fontSize: 18,
           color: token.colorTextSecondary,
           cursor: 'pointer',
@@ -264,6 +275,7 @@ export const useAppLayoutStyle = createEzStyle(
 
         '.app_layout_logo': {
           backgroundColor: 'transparent',
+          borderBottomColor: isDark ? palette.borderColor : 'rgba(255, 255, 255, 0.1)',
         },
 
         '.app_layout_logo_txt': {
@@ -283,6 +295,7 @@ export const useAppLayoutStyle = createEzStyle(
 
           '.app_layout_container_header_normal': {
             height: 56,
+            lineHeight: '56px',
           },
 
           [`.${antPrefixCls}-layout-content`]: {
@@ -299,8 +312,7 @@ export const useAppLayoutStyle = createEzStyle(
         '.app_layout_mobile_brand': {
           display: 'flex',
           alignItems: 'center',
-          flex: '1 1 auto',
-          minWidth: 0,
+          flex: '0 0 auto',
           padding: '0 8px 0 12px',
           boxSizing: 'border-box',
 
@@ -310,40 +322,35 @@ export const useAppLayoutStyle = createEzStyle(
             objectFit: 'contain',
             flex: '0 0 auto',
           },
-
-          '.app_layout_mobile_brand_txt': {
-            marginLeft: 8,
-            minWidth: 0,
-            fontSize: 15,
-            textTransform: 'uppercase',
-            fontWeight: 700,
-            letterSpacing: '0.5px',
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            backgroundImage: palette.lightLogoGradient,
-            backgroundClip: 'text',
-            WebkitBackgroundClip: 'text',
-            color: 'transparent',
-          },
         },
 
         '.app_layout_header_box': {
           width: 'auto',
           height: 56,
           padding: '0 12px 0 8px',
-          flex: '0 1 auto',
+          flex: '1 1 auto',
           minWidth: 0,
 
           '.app_layout_header_menu': {
-            flex: '0 1 auto',
+            flex: '1 1 auto',
+            height: '100%',
+            minWidth: 0,
+            padding: '0 2px',
+            boxSizing: 'border-box',
+            overflow: 'hidden',
 
             '&:empty': {
               display: 'none',
             },
           },
 
+          '.app_layout_header_extra': {
+            minWidth: 0,
+            maxWidth: '100%',
+          },
+
           '.app_layout_header_userinfo': {
+            flex: '0 0 auto',
             marginLeft: 8,
 
             '&:first-child': {

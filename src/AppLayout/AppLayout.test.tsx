@@ -148,7 +148,7 @@ describe('AppLayout', () => {
     expect(headerMenuProps?.headerExtra).toBe(headerExtra);
   });
 
-  it('renders mobile brand header and bottom MobileTabBar without sider or toggle button on mobile layout', () => {
+  it('renders icon-only mobile brand header and bottom MobileTabBar without sider or toggle button on mobile layout', () => {
     responsiveState.value = {
       isMobile: true,
       isTablet: false,
@@ -164,7 +164,13 @@ describe('AppLayout', () => {
     expect(siderProps).toBeUndefined();
     expect(container.querySelector('aside')).toBeNull();
     expect(container.querySelector('.app_layout_sider_switch_button')).toBeNull();
-    expect(container.querySelector('.app_layout_mobile_brand_txt')).toHaveTextContent('统一认证中心');
+    const mobileBrand = container.querySelector('.app_layout_mobile_brand');
+    const mobileBrandIcon = container.querySelector('.app_layout_mobile_brand_icon');
+    expect(mobileBrand).not.toBeNull();
+    expect(mobileBrand).toHaveAttribute('title', '统一认证中心');
+    expect(mobileBrandIcon).not.toBeNull();
+    expect(mobileBrandIcon).toHaveAttribute('alt', '统一认证中心');
+    expect(container.querySelector('.app_layout_mobile_brand_txt')).toBeNull();
     expect(getByTestId('mobile-tab-bar')).toBeInTheDocument();
     expect(mobileTabBarProps?.menus).toBe(menus);
   });
