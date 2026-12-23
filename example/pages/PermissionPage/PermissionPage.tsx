@@ -253,12 +253,17 @@ const PermissionPage: React.FC = () => {
                 title={`getFirstAccessibleRoute 命中首条可访问路由：${firstAccessible}`}
                 description={`优先级候选列表：${CANDIDATE_ROUTES.join(' → ')}（无匹配时回退 /403）`}
               />
-              <Descriptions bordered size="small" column={{ xs: 1, md: 2 }}>
-                {routeCheckItems.map((path) => {
+              <Descriptions
+                bordered
+                size="small"
+                column={{ xs: 1, md: 2 }}
+                items={routeCheckItems.map((path) => {
                   const routeRule = getRoutePermission(path, DEMO_ROUTE_PERMISSIONS);
                   const canVisit = hasRoutePermission(path, config);
-                  return (
-                    <Descriptions.Item key={path} label={path}>
+                  return {
+                    key: path,
+                    label: path,
+                    children: (
                       <Space wrap>
                         <Tag color={canVisit ? 'success' : 'error'}>
                           {canVisit ? '可访问' : '无权访问'}
@@ -269,10 +274,10 @@ const PermissionPage: React.FC = () => {
                             : '未配置（默认需登录）'}
                         </Text>
                       </Space>
-                    </Descriptions.Item>
-                  );
+                    ),
+                  };
                 })}
-              </Descriptions>
+              />
             </DemoSection>
           </Col>
         </Row>

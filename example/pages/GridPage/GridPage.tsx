@@ -58,27 +58,47 @@ const GridPage: React.FC = () => {
             title="useResponsive() 实时状态"
             description="返回当前窗口宽度、断点枚举、设备类型布尔值及全部 6 个断点的匹配表。"
           >
-            <Descriptions bordered size="small" column={2}>
-              <Descriptions.Item label="width">{responsive.width}px</Descriptions.Item>
-              <Descriptions.Item label="type">
-                <Tag color="processing">{responsive.type.toUpperCase()}</Tag>
-              </Descriptions.Item>
-              <Descriptions.Item label="isMobile">
-                <Tag color={responsive.isMobile ? 'green' : 'default'}>
-                  {String(responsive.isMobile)}
-                </Tag>
-              </Descriptions.Item>
-              <Descriptions.Item label="isTablet">
-                <Tag color={responsive.isTablet ? 'green' : 'default'}>
-                  {String(responsive.isTablet)}
-                </Tag>
-              </Descriptions.Item>
-              <Descriptions.Item label="isDesktop" span={2}>
-                <Tag color={responsive.isDesktop ? 'green' : 'default'}>
-                  {String(responsive.isDesktop)}
-                </Tag>
-              </Descriptions.Item>
-            </Descriptions>
+            <Descriptions
+              bordered
+              size="small"
+              column={2}
+              items={[
+                { key: 'width', label: 'width', children: `${responsive.width}px` },
+                {
+                  key: 'type',
+                  label: 'type',
+                  children: <Tag color="processing">{responsive.type.toUpperCase()}</Tag>,
+                },
+                {
+                  key: 'isMobile',
+                  label: 'isMobile',
+                  children: (
+                    <Tag color={responsive.isMobile ? 'green' : 'default'}>
+                      {String(responsive.isMobile)}
+                    </Tag>
+                  ),
+                },
+                {
+                  key: 'isTablet',
+                  label: 'isTablet',
+                  children: (
+                    <Tag color={responsive.isTablet ? 'green' : 'default'}>
+                      {String(responsive.isTablet)}
+                    </Tag>
+                  ),
+                },
+                {
+                  key: 'isDesktop',
+                  label: 'isDesktop',
+                  span: 2,
+                  children: (
+                    <Tag color={responsive.isDesktop ? 'green' : 'default'}>
+                      {String(responsive.isDesktop)}
+                    </Tag>
+                  ),
+                },
+              ]}
+            />
 
             <div className="grid-page__breakpoints">
               {BREAKPOINT_META.map((bp) => {

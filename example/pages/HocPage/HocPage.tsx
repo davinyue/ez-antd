@@ -30,13 +30,20 @@ class RouteClassDemoInner extends React.Component<RouteClassDemoProps> {
     const currentTab = searchParams.get('demoTab') || 'overview';
     return (
       <Space orientation="vertical" size={10} style={{ width: '100%' }}>
-        <Descriptions bordered size="small" column={1}>
-          <Descriptions.Item label="组件标题">{label}</Descriptions.Item>
-          <Descriptions.Item label="location.pathname">{location.pathname}</Descriptions.Item>
-          <Descriptions.Item label="searchParams.get('demoTab')">
-            <Tag color="processing">{currentTab}</Tag>
-          </Descriptions.Item>
-        </Descriptions>
+        <Descriptions
+          bordered
+          size="small"
+          column={1}
+          items={[
+            { key: 'label', label: '组件标题', children: label },
+            { key: 'pathname', label: 'location.pathname', children: location.pathname },
+            {
+              key: 'demoTab',
+              label: "searchParams.get('demoTab')",
+              children: <Tag color="processing">{currentTab}</Tag>,
+            },
+          ]}
+        />
         <Space wrap>
           <Button size="small" onClick={() => setSearchParams({ demoTab: 'overview' })}>
             设置 ?demoTab=overview
@@ -114,20 +121,33 @@ class ConfigClassDemoInner extends React.Component<ConfigClassDemoProps> {
     const { title, ezAntdConfig, updateEzAntdConfig } = this.props;
     return (
       <Space orientation="vertical" size={10} style={{ width: '100%' }}>
-        <Descriptions bordered size="small" column={1}>
-          <Descriptions.Item label="组件名">{title}</Descriptions.Item>
-          <Descriptions.Item label="loginPath">
-            <Tag>{ezAntdConfig.loginPath || '/login'}</Tag>
-          </Descriptions.Item>
-          <Descriptions.Item label="forbiddenPath">
-            <Tag>{ezAntdConfig.forbiddenPath || '/403'}</Tag>
-          </Descriptions.Item>
-          <Descriptions.Item label="isAuthenticated()">
-            <Tag color={ezAntdConfig.isAuthenticated?.() ? 'success' : 'error'}>
-              {String(ezAntdConfig.isAuthenticated?.() ?? false)}
-            </Tag>
-          </Descriptions.Item>
-        </Descriptions>
+        <Descriptions
+          bordered
+          size="small"
+          column={1}
+          items={[
+            { key: 'title', label: '组件名', children: title },
+            {
+              key: 'loginPath',
+              label: 'loginPath',
+              children: <Tag>{ezAntdConfig.loginPath || '/login'}</Tag>,
+            },
+            {
+              key: 'forbiddenPath',
+              label: 'forbiddenPath',
+              children: <Tag>{ezAntdConfig.forbiddenPath || '/403'}</Tag>,
+            },
+            {
+              key: 'isAuthenticated',
+              label: 'isAuthenticated()',
+              children: (
+                <Tag color={ezAntdConfig.isAuthenticated?.() ? 'success' : 'error'}>
+                  {String(ezAntdConfig.isAuthenticated?.() ?? false)}
+                </Tag>
+              ),
+            },
+          ]}
+        />
         <Space wrap>
           <Button
             size="small"

@@ -118,16 +118,25 @@ const CustomWorkspaceContent: React.FC<CustomWorkspaceContentProps> = ({ tab, he
             description="PortalLayout 内部使用 Tabs destroyOnHidden={false}。切换到其他 iframe 页签再切回，下方计数器状态会自动保留；点击「刷新当前页签」会递增 refreshVersion 并重新挂载此组件。"
           />
 
-          <Descriptions bordered size="small" column={2}>
-            <Descriptions.Item label="页签 Key">{tab.key}</Descriptions.Item>
-            <Descriptions.Item label="菜单路径">{tab.menu?.path || '-'}</Descriptions.Item>
-            <Descriptions.Item label="刷新版本号（refreshVersion）">
-              <Tag color="processing">{tab.refreshVersion ?? 0}</Tag>
-            </Descriptions.Item>
-            <Descriptions.Item label="打开方式">
-              <Tag color="purple">{tab.menu?.openType || 'custom'}</Tag>
-            </Descriptions.Item>
-          </Descriptions>
+          <Descriptions
+            bordered
+            size="small"
+            column={2}
+            items={[
+              { key: 'tabKey', label: '页签 Key', children: tab.key },
+              { key: 'menuPath', label: '菜单路径', children: tab.menu?.path || '-' },
+              {
+                key: 'refreshVersion',
+                label: '刷新版本号（refreshVersion）',
+                children: <Tag color="processing">{tab.refreshVersion ?? 0}</Tag>,
+              },
+              {
+                key: 'openType',
+                label: '打开方式',
+                children: <Tag color="purple">{tab.menu?.openType || 'custom'}</Tag>,
+              },
+            ]}
+          />
 
           <Card size="small" title="本地交互状态计数器（切换页签不丢失）">
             <Space size={12} wrap>
@@ -182,25 +191,40 @@ const DynamicSecurityTab: React.FC<DynamicSecurityTabProps> = ({
             title="命令式动态页签示例"
             description="该页签不依赖左侧菜单树节点，而是通过 PortalLayoutRef.openTab / context.openTab 动态注入自定义 React 内容。"
           />
-          <Descriptions bordered size="small" column={1}>
-            <Descriptions.Item label="登录态">
-              {auth.isAuthenticated ? <Tag color="success">已认证</Tag> : <Tag color="error">未登录</Tag>}
-            </Descriptions.Item>
-            <Descriptions.Item label="当前角色">
-              {auth.roles.map((role) => (
-                <Tag key={role} color="processing">
-                  {role}
-                </Tag>
-              ))}
-            </Descriptions.Item>
-            <Descriptions.Item label="admin:panel 权限">
-              {auth.permissions.includes('admin:panel') ? (
-                <Tag color="green">已授权（可见管理员专属菜单）</Tag>
-              ) : (
-                <Tag color="orange">未授权（管理员专属菜单已过滤）</Tag>
-              )}
-            </Descriptions.Item>
-          </Descriptions>
+          <Descriptions
+            bordered
+            size="small"
+            column={1}
+            items={[
+              {
+                key: 'authState',
+                label: '登录态',
+                children: auth.isAuthenticated ? (
+                  <Tag color="success">已认证</Tag>
+                ) : (
+                  <Tag color="error">未登录</Tag>
+                ),
+              },
+              {
+                key: 'roles',
+                label: '当前角色',
+                children: auth.roles.map((role) => (
+                  <Tag key={role} color="processing">
+                    {role}
+                  </Tag>
+                )),
+              },
+              {
+                key: 'adminPanelPerm',
+                label: 'admin:panel 权限',
+                children: auth.permissions.includes('admin:panel') ? (
+                  <Tag color="green">已授权（可见管理员专属菜单）</Tag>
+                ) : (
+                  <Tag color="orange">未授权（管理员专属菜单已过滤）</Tag>
+                ),
+              },
+            ]}
+          />
           <Space wrap>
             <Button type="primary" onClick={() => setScanCount((c) => c + 1)}>
               执行安全巡检（已完成 {scanCount} 次）
@@ -1197,16 +1221,25 @@ const PortalPreviewPage: React.FC<PortalPreviewPageProps> = ({
                 </Space>
               }
             >
-              <Descriptions bordered size="small" column={2}>
-                <Descriptions.Item label="菜单 ID">{tab.key}</Descriptions.Item>
-                <Descriptions.Item label="演示路径">{tab.menu?.path || '-'}</Descriptions.Item>
-                <Descriptions.Item label="打开方式">
-                  <Tag color="purple">{tab.menu?.openType || 'custom'}</Tag>
-                </Descriptions.Item>
-                <Descriptions.Item label="刷新次数">
-                  <Tag color="geekblue">{tab.refreshVersion ?? 0}</Tag>
-                </Descriptions.Item>
-              </Descriptions>
+              <Descriptions
+                bordered
+                size="small"
+                column={2}
+                items={[
+                  { key: 'menuId', label: '菜单 ID', children: tab.key },
+                  { key: 'demoPath', label: '演示路径', children: tab.menu?.path || '-' },
+                  {
+                    key: 'openType',
+                    label: '打开方式',
+                    children: <Tag color="purple">{tab.menu?.openType || 'custom'}</Tag>,
+                  },
+                  {
+                    key: 'refreshCount',
+                    label: '刷新次数',
+                    children: <Tag color="geekblue">{tab.refreshVersion ?? 0}</Tag>,
+                  },
+                ]}
+              />
             </Card>
           </div>
         );

@@ -118,26 +118,41 @@ const AppLayoutPage: React.FC = () => {
             title="当前布局运行态"
             description="AppLayout 内部基于 useResponsive 自动切换桌面侧边栏与移动端底部导航。"
           >
-            <Descriptions bordered column={1} size="small">
-              <Descriptions.Item label="视口尺寸">
-                {responsive.width}px（断点：{responsive.type.toUpperCase()}）
-              </Descriptions.Item>
-              <Descriptions.Item label="当前模式">
-                {responsive.isMobile ? (
-                  <Tag color="magenta">移动端（底部 MobileTabBar 模式）</Tag>
-                ) : responsive.isTablet ? (
-                  <Tag color="orange">平板端（默认收起侧边栏）</Tag>
-                ) : (
-                  <Tag color="processing">桌面端（展开侧边栏）</Tag>
-                )}
-              </Descriptions.Item>
-              <Descriptions.Item label="iframe 兼容">
-                当处于 iframe 内时自动隐藏外层壳层，仅渲染 children
-              </Descriptions.Item>
-              <Descriptions.Item label="登录与权限态">
-                {auth.isAuthenticated ? `已登录（角色：${auth.roles.join(', ') || '无'}）` : '未登录'}
-              </Descriptions.Item>
-            </Descriptions>
+            <Descriptions
+              bordered
+              column={1}
+              size="small"
+              items={[
+                {
+                  key: 'viewport',
+                  label: '视口尺寸',
+                  children: `${responsive.width}px（断点：${responsive.type.toUpperCase()}）`,
+                },
+                {
+                  key: 'mode',
+                  label: '当前模式',
+                  children: responsive.isMobile ? (
+                    <Tag color="magenta">移动端（底部 MobileTabBar 模式）</Tag>
+                  ) : responsive.isTablet ? (
+                    <Tag color="orange">平板端（默认收起侧边栏）</Tag>
+                  ) : (
+                    <Tag color="processing">桌面端（展开侧边栏）</Tag>
+                  ),
+                },
+                {
+                  key: 'iframe',
+                  label: 'iframe 兼容',
+                  children: '当处于 iframe 内时自动隐藏外层壳层，仅渲染 children',
+                },
+                {
+                  key: 'auth',
+                  label: '登录与权限态',
+                  children: auth.isAuthenticated
+                    ? `已登录（角色：${auth.roles.join(', ') || '无'}）`
+                    : '未登录',
+                },
+              ]}
+            />
           </DemoSection>
         </Col>
       </Row>

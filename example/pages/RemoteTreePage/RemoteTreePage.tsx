@@ -184,18 +184,27 @@ const RemoteTreePage: React.FC = () => {
             description="点击左侧树节点后，onSelect 返回完整原始业务对象。"
           >
             {selectedNode ? (
-              <Descriptions bordered size="small" column={1}>
-                <Descriptions.Item label="节点 ID">{selectedNode.id}</Descriptions.Item>
-                <Descriptions.Item label="组织名称">{selectedNode.name}</Descriptions.Item>
-                <Descriptions.Item label="组织编码">
-                  <Tag color="processing">{selectedNode.code}</Tag>
-                </Descriptions.Item>
-                <Descriptions.Item label="负责人">{selectedNode.manager}</Descriptions.Item>
-                <Descriptions.Item label="编制人数">{selectedNode.memberCount} 人</Descriptions.Item>
-                <Descriptions.Item label="叶子节点">
-                  {selectedNode.isLeaf ? '是' : '否（支持继续展开）'}
-                </Descriptions.Item>
-              </Descriptions>
+              <Descriptions
+                bordered
+                size="small"
+                column={1}
+                items={[
+                  { key: 'id', label: '节点 ID', children: selectedNode.id },
+                  { key: 'name', label: '组织名称', children: selectedNode.name },
+                  {
+                    key: 'code',
+                    label: '组织编码',
+                    children: <Tag color="processing">{selectedNode.code}</Tag>,
+                  },
+                  { key: 'manager', label: '负责人', children: selectedNode.manager },
+                  { key: 'memberCount', label: '编制人数', children: `${selectedNode.memberCount} 人` },
+                  {
+                    key: 'isLeaf',
+                    label: '叶子节点',
+                    children: selectedNode.isLeaf ? '是' : '否（支持继续展开）',
+                  },
+                ]}
+              />
             ) : (
               <div className="remote-tree-page__empty">
                 <Text type="secondary">请点击左侧任意树节点查看详情</Text>
