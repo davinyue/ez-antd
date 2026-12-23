@@ -1,6 +1,6 @@
 # ez-react-antd
 
-基于 **Ant Design 6.x**、**React 18/19** 与 **`@ant-design/cssinjs`** 的企业级中后台业务组件库（当前版本 `0.4.6`），提供单应用与多系统门户双布局体系、运行时主题自定义、全端响应式交互、权限控制以及与 Redux / React Router 深度协同的高频业务组件。
+基于 **Ant Design 6.x**、**React 18/19** 与 **`@ant-design/cssinjs`** 的企业级中后台业务组件库（当前版本 `0.4.7`），提供单应用与多系统门户双布局体系、运行时主题自定义、全端响应式交互、权限控制以及与 Redux / React Router 深度协同的高频业务组件。
 
 ---
 
