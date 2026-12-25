@@ -39,7 +39,7 @@ export interface RegisteredSearchItem {
 
 /** SearchBar 内部上下文契约 */
 export interface SearchBarContextValue {
-  /** 是否处于窄屏/移动端模式（容器宽 < 600px） */
+  /** 是否处于移动端交互模式（默认由视口宽 < 600px 或 mobileMode 决定） */
   isNarrow: boolean;
   /** 注册搜索项 */
   registerItem: (item: RegisteredSearchItem) => void;

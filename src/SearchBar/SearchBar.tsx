@@ -2,8 +2,8 @@
  * SearchBar 搜索栏组件
  *
  * 提供表格数据搜索功能的组件,支持:
- * - Plan 3 桌面/中屏（>= 600px）LightFilter 单行筛选条 + 更多筛选浮层
- * - Plan 4 窄屏/移动端（< 600px）紧凑快捷搜索条 + 底部筛选抽屉
+ * - Plan 3 桌面/中屏（视口 >= 600px）LightFilter 单行筛选条 + 更多筛选浮层（按容器宽度自动折叠，桌面窄容器保持浮层）
+ * - Plan 4 窄屏/移动端（视口 < 600px）紧凑快捷搜索条 + 底部筛选抽屉
  * - 已生效隐藏筛选条件 ActiveFilterBar 透明展示与一键清除
  * - 新增/删除操作按钮及 FeaturePoint 权限控制
  * - 与 Redux 的自动状态同步
@@ -34,10 +34,14 @@ import { PayloadAction } from '../types';
 import compare from '../utils/compare';
 import { joinClassNames } from '../theme';
 import {
-  hasFeaturePointPermission,
+  evaluateAccess,
   useConfig,
   type EzAntdConfig,
 } from '../ConfigProvider';
+import {
+  buildFeaturePointDataAttrs,
+  useFeaturePointInspect,
+} from '../FeaturePointInspect';
 import FeaturePoint from '../FeaturePoint';
 import ActiveFilterBar, { ActiveFilterChip } from './ActiveFilterBar';
 import FilterPopoverPanel from './FilterPopoverPanel';
@@ -57,10 +61,27 @@ import {
 } from './SearchBarContext';
 import { useSearchBarStyle } from './SearchBar.styles';
 
-/** 桌面端与窄屏/移动端布局切换容器宽度阈值（px） */
+/** 桌面端与移动端交互模式切换的视口宽度阈值（px） */
 const NARROW_BREAKPOINT = 600;
-/** 超窄屏操作按钮转紧凑图标的容器宽度阈值（px） */
+/** 移动端超窄屏操作按钮转紧凑图标的容器宽度阈值（px） */
 const COMPACT_ACTION_BREAKPOINT = 420;
+
+/**
+ * 获取当前浏览器视口宽度（SSR 或无有效宽度时回退 1200px）
+ *
+ * @returns 视口宽度（px）
+ */
+function getViewportWidth(): number {
+  if (typeof window === 'undefined') {
+    return 1200;
+  }
+  if (window.innerWidth > 0) {
+    return window.innerWidth;
+  }
+  const docWidth =
+    typeof document !== 'undefined' ? document.documentElement?.clientWidth || 0 : 0;
+  return docWidth > 0 ? docWidth : 1200;
+}
 /** 桌面端更多筛选浮层面板宽度（px） */
 const POPOVER_PANEL_WIDTH = 300;
 /** 桌面端内联项预算中为 [筛选] 按钮及左侧间距预留的宽度（px，含计数徽标） */
@@ -411,6 +432,8 @@ export interface SearchBarProps {
   extraActions?: SearchBarExtraAction[];
   /** 扩展辅助内容（如当前 Host 标签、状态徽章等；桌面端位于扩展按钮前，窄屏位于扩展按钮行上方） */
   extraContent?: React.ReactNode;
+  /** 展示模式（auto 按视口宽度自适应、desktop 强制桌面端、mobile 强制移动端），默认 'auto' */
+  mobileMode?: 'auto' | 'desktop' | 'mobile';
   /** 根容器自定义样式类名 */
   className?: string;
   /** 根容器自定义内联样式 */
@@ -427,6 +450,10 @@ interface SearchBarInternalProps extends SearchBarProps {
   antPrefixCls?: string;
   /** 全局权限配置上下文，由外层包装组件自动注入 */
   ezAntdConfig?: EzAntdConfig;
+  /** 功能点巡检探针是否激活，由外层包装组件自动注入 */
+  inspectActive?: boolean;
+  /** 功能点巡检探针当前选中的编码，由外层包装组件自动注入 */
+  inspectSelectedCode?: string | null;
 }
 
 /** SearchBar 内部布局计算结果 */
@@ -451,6 +478,8 @@ interface SearchBarLayout {
 interface SearchBarState {
   /** 根容器实时宽度（px） */
   containerWidth: number;
+  /** 当前浏览器视口实时宽度（px） */
+  viewportWidth: number;
   /** 右侧操作区实时宽度（px） */
   rightWidth: number;
   /** 已注册的搜索项列表（按声明顺序） */
@@ -502,6 +531,7 @@ export class SearchBar extends React.Component<SearchBarInternalProps, SearchBar
     deleteMenuName: '删除',
     queryMethod: 'getPageInfo',
     modelName: '',
+    mobileMode: 'auto',
   };
 
   private rootRef = React.createRef<HTMLDivElement>();
@@ -518,11 +548,11 @@ export class SearchBar extends React.Component<SearchBarInternalProps, SearchBar
     this.setFormValues = this.setFormValues.bind(this);
     this.formRef = React.createRef<FormInstance>();
 
-    const initialWidth =
-      typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : 1200;
+    const initialWidth = getViewportWidth();
 
     this.state = {
       containerWidth: initialWidth,
+      viewportWidth: initialWidth,
       rightWidth: 0,
       registeredItems: [],
       dynamicOptions: {},
@@ -623,7 +653,7 @@ export class SearchBar extends React.Component<SearchBarInternalProps, SearchBar
    * @returns 可见扩展操作按钮列表
    */
   private getVisibleExtraActions(): SearchBarExtraAction[] {
-    const { extraActions, ezAntdConfig } = this.props;
+    const { extraActions, ezAntdConfig, inspectActive } = this.props;
     if (!Array.isArray(extraActions) || extraActions.length === 0) {
       return [];
     }
@@ -632,8 +662,12 @@ export class SearchBar extends React.Component<SearchBarInternalProps, SearchBar
       if (!action || action.hidden) {
         return false;
       }
-      if (action.featurePointCode) {
-        return hasFeaturePointPermission(action.featurePointCode, config);
+      if (action.featurePointCode && !inspectActive) {
+        return evaluateAccess(
+          { type: 'featurePoint', code: action.featurePointCode },
+          config,
+          { skipInspectRecord: true },
+        ).allowed;
       }
       return true;
     });
@@ -760,6 +794,25 @@ export class SearchBar extends React.Component<SearchBarInternalProps, SearchBar
    */
   private renderExtraActionButton(action: SearchBarExtraAction, isNarrow: boolean): React.ReactNode {
     const tone: SearchBarExtraActionTone = action.danger ? 'danger' : action.tone || 'default';
+    const inspectActive = Boolean(this.props.inspectActive);
+    const config = this.props.ezAntdConfig || {};
+
+    const fpDataAttrs = action.featurePointCode
+      ? buildFeaturePointDataAttrs({
+          code: action.featurePointCode,
+          inspectActive,
+          selectedCode: this.props.inspectSelectedCode,
+          evaluation: inspectActive
+            ? evaluateAccess(
+                { type: 'featurePoint', code: action.featurePointCode },
+                config,
+                { skipInspectRecord: true },
+              )
+            : undefined,
+          componentHint: 'SearchBar.extraAction',
+        })
+      : undefined;
+
     const button = (
       <Button
         key={action.key}
@@ -772,52 +825,98 @@ export class SearchBar extends React.Component<SearchBarInternalProps, SearchBar
         loading={action.loading}
         disabled={Boolean(this.props.disabled || action.disabled)}
         onClick={action.onClick}
+        {...fpDataAttrs}
       >
         {action.label}
       </Button>
     );
 
-    if (!isNarrow && action.tooltip) {
+    const renderedNode = !isNarrow && action.tooltip ? (
+      <Tooltip key={action.key} title={action.tooltip}>
+        {button}
+      </Tooltip>
+    ) : (
+      button
+    );
+
+    if (action.featurePointCode) {
       return (
-        <Tooltip key={action.key} title={action.tooltip}>
-          {button}
-        </Tooltip>
+        <FeaturePoint
+          key={action.key}
+          code={action.featurePointCode}
+          componentHint="SearchBar.extraAction"
+        >
+          {renderedNode}
+        </FeaturePoint>
       );
     }
-    return button;
+
+    return renderedNode;
   }
 
   /**
-   * 测量根容器与右侧操作区宽度，同步更新响应式状态
+   * 根据 mobileMode 与当前视口宽度判定是否进入移动端交互模式
+   *
+   * @param viewportWidth 视口宽度（px）
+   * @param mobileMode 展示模式配置
+   * @returns 是否处于移动端交互模式
+   */
+  private resolveIsNarrow(
+    viewportWidth: number = this.state.viewportWidth,
+    mobileMode: SearchBarProps['mobileMode'] = this.props.mobileMode
+  ): boolean {
+    if (mobileMode === 'mobile') {
+      return true;
+    }
+    if (mobileMode === 'desktop') {
+      return false;
+    }
+    return viewportWidth < NARROW_BREAKPOINT;
+  }
+
+  /**
+   * 测量根容器、视口与右侧操作区宽度，同步更新响应式状态
    */
   private measureWidths = () => {
     const rootNode = this.rootRef.current;
     const rightNode = this.rightRef.current;
 
+    const nextViewportWidth = Math.round(getViewportWidth());
     const rawContainerWidth =
       rootNode?.getBoundingClientRect().width || rootNode?.clientWidth || 0;
-    const fallbackWidth =
-      typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : 1200;
     const nextContainerWidth =
-      rawContainerWidth > 0 ? Math.round(rawContainerWidth) : fallbackWidth;
+      rawContainerWidth > 0 ? Math.round(rawContainerWidth) : nextViewportWidth;
 
     const rawRightWidth =
       rightNode?.getBoundingClientRect().width || rightNode?.clientWidth || 0;
     const nextRightWidth = rawRightWidth > 0 ? Math.round(rawRightWidth) : 0;
 
+    const wasNarrowBefore = this.resolveIsNarrow(this.state.viewportWidth);
+    const willBeNarrowNext = this.resolveIsNarrow(nextViewportWidth);
+    if (wasNarrowBefore !== willBeNarrowNext) {
+      if (this.state.popoverOpen) {
+        this.blurActiveInPanel(this.popoverPanelNode);
+      }
+      if (this.state.drawerOpen) {
+        this.blurActiveInPanel(this.drawerPanelNode);
+      }
+    }
+
     this.setState(
       (prevState: SearchBarState) => {
         if (
           prevState.containerWidth === nextContainerWidth &&
+          prevState.viewportWidth === nextViewportWidth &&
           prevState.rightWidth === nextRightWidth
         ) {
           return null;
         }
-        const wasNarrow = prevState.containerWidth < NARROW_BREAKPOINT;
-        const willBeNarrow = nextContainerWidth < NARROW_BREAKPOINT;
+        const wasNarrow = this.resolveIsNarrow(prevState.viewportWidth);
+        const willBeNarrow = this.resolveIsNarrow(nextViewportWidth);
         const modeChanged = wasNarrow !== willBeNarrow;
         return {
           containerWidth: nextContainerWidth,
+          viewportWidth: nextViewportWidth,
           rightWidth: nextRightWidth,
           popoverOpen: modeChanged ? false : prevState.popoverOpen,
           drawerOpen: modeChanged ? false : prevState.drawerOpen,
@@ -1020,8 +1119,8 @@ export class SearchBar extends React.Component<SearchBarInternalProps, SearchBar
    * @returns 布局计算结果
    */
   private computeLayout(): SearchBarLayout {
-    const { containerWidth, rightWidth, registeredItems } = this.state;
-    const isNarrow = containerWidth < NARROW_BREAKPOINT;
+    const { containerWidth, viewportWidth, rightWidth, registeredItems } = this.state;
+    const isNarrow = this.resolveIsNarrow(viewportWidth);
     const zones: Record<string, SearchItemZone> = {};
     const inlineItems: RegisteredSearchItem[] = [];
     const popoverItems: RegisteredSearchItem[] = [];
@@ -1441,6 +1540,19 @@ export class SearchBar extends React.Component<SearchBarInternalProps, SearchBar
         this.props.onValuesChange(value);
       }
     }
+    if (prevProps.mobileMode !== this.props.mobileMode) {
+      const prevNarrow = this.resolveIsNarrow(this.state.viewportWidth, prevProps.mobileMode);
+      const nextNarrow = this.resolveIsNarrow(this.state.viewportWidth, this.props.mobileMode);
+      if (prevNarrow !== nextNarrow && (this.state.popoverOpen || this.state.drawerOpen)) {
+        if (this.state.popoverOpen) {
+          this.blurActiveInPanel(this.popoverPanelNode);
+        }
+        if (this.state.drawerOpen) {
+          this.blurActiveInPanel(this.drawerPanelNode);
+        }
+        this.setState({ popoverOpen: false, drawerOpen: false });
+      }
+    }
   }
 
   /**
@@ -1677,14 +1789,18 @@ export class SearchBar extends React.Component<SearchBarInternalProps, SearchBar
 
                 {addButton &&
                   (addMenuCode ? (
-                    <FeaturePoint code={addMenuCode}>{addButton}</FeaturePoint>
+                    <FeaturePoint code={addMenuCode} componentHint="SearchBar.addMenu">
+                      {addButton}
+                    </FeaturePoint>
                   ) : (
                     addButton
                   ))}
 
                 {deleteButton &&
                   (deleteMenuCode ? (
-                    <FeaturePoint code={deleteMenuCode}>{deleteButton}</FeaturePoint>
+                    <FeaturePoint code={deleteMenuCode} componentHint="SearchBar.deleteMenu">
+                      {deleteButton}
+                    </FeaturePoint>
                   ) : (
                     deleteButton
                   ))}
@@ -1777,6 +1893,7 @@ export class SearchBar extends React.Component<SearchBarInternalProps, SearchBar
 function SearchBarWithStyle(props: SearchBarProps) {
   const { hashId, antPrefixCls } = useSearchBarStyle();
   const ezAntdConfig = useConfig();
+  const inspect = useFeaturePointInspect();
   const paramName = props.paramName || SearchBar.defaultProps.paramName || 'queryParam';
   const storeQueryParam = useSelector((state: any) => state[props.modelName]?.[paramName]);
   const storeDispatch = useDispatch<Dispatch<PayloadAction>>();
@@ -1788,6 +1905,8 @@ function SearchBarWithStyle(props: SearchBarProps) {
       styleHashId={hashId}
       antPrefixCls={antPrefixCls}
       ezAntdConfig={ezAntdConfig}
+      inspectActive={inspect.active}
+      inspectSelectedCode={inspect.selectedCode}
     />
   );
 }
