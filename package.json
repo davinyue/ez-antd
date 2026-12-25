@@ -1,6 +1,6 @@
 {
   "name": "ez-react-antd",
-  "version": "0.4.7",
+  "version": "0.4.8",
   "description": "基于 Ant Design 的公共组件库",
   "type": "module",
   "main": "./dist/ez-react-antd.es.js",

@@ -1,15 +1,16 @@
 # ez-react-antd
 
-基于 **Ant Design 6.x**、**React 18/19** 与 **`@ant-design/cssinjs`** 的企业级中后台业务组件库（当前版本 `0.4.7`），提供单应用与多系统门户双布局体系、运行时主题自定义、全端响应式交互、权限控制以及与 Redux / React Router 深度协同的高频业务组件。
+基于 **Ant Design 6.x**、**React 18/19** 与 **`@ant-design/cssinjs`** 的企业级中后台业务组件库（当前版本 `0.4.8`），提供单应用与多系统门户双布局体系、运行时主题自定义、全端响应式交互、统一权限与页面内可视标注、统一前端会话管理以及与 Redux / React Router 深度协同的高频业务组件。
 
 ---
 
 ## 核心特性
 
 - **原生 Ant Design 6 主题自定义**：全量组件基于 `@ant-design/cssinjs` 构建样式，支持运行时动态切换全局主色（`colorPrimary` / `colorInfo` / `colorLink`）、亮暗算法（`defaultAlgorithm` / `darkAlgorithm`）、紧凑模式（`compactAlgorithm`）、圆角、自定义 `prefixCls` 与嵌套多主题隔离。
-- **双层企业布局体系**：内置 `AppLayout`（单应用/门户子应用壳层，原 `AdminLayout`）与 `PortalLayout`（多系统聚合门户与多页签保活壳层），共用统一配色体系与全功能主题切换器（主色快切、浅色/暗黑/跟随系统、自定义取色、紧凑密度与圆角），且 `AppLayout` 嵌入门户 `iframe` 时自动脱壳。
-- **全端响应式体验**：桌面、平板与移动端自适应切换——涵盖 `AppLayout` 移动端底部滑动导航与多级子菜单抽屉、`RemoteTable` 卡片视图、`SearchBar` 轻量筛选与移动抽屉、`TableActions` 底部操作面板。
-- **权限与数据流协同**：提供 `ConfigProvider`、`Auth`、`FeaturePoint` 与 5 个 HOC，开箱衔接 React Router 路由鉴权与 Redux 远程分页/搜索流程。
+- **双层企业布局体系**：内置 `AppLayout`（单应用/门户子应用壳层，原 `AdminLayout`）与 `PortalLayout`（多系统聚合门户与多页签保活壳层，支持顶栏页签快捷操作与右键菜单），共用统一配色体系与全功能主题切换器（主色快切、浅色/暗黑/跟随系统、自定义取色、紧凑密度与圆角），且 `AppLayout` 嵌入门户 `iframe` 时自动脱壳并同步主题。
+- **统一鉴权与页面内权限标注**：提供 `evaluateAccess` / `useAccess` 统一权限内核、支持 `:param` / `/*` / 前缀的动态路由匹配、`FeaturePoint`、`FeaturePointInspect` 跨帧探针与 `FeaturePointInspector` 页面内可视化功能点/前端路由标注器（含角色预览、动态路径防脏数据泛化与抽屉内联新建权限/路由）。
+- **统一前端会话管理（Session）**：内置 `createEzSessionManager` 与 `useSessionUserInfo`，通过「同域共享用户基础档案 + 应用前缀隔离授权缓存 + 令牌 Cookie 唯一真相源（支持 `tokenCookieName` 自定义，默认 `x-auth-token`）」实现多子系统单点静默登录、换号瞬时失效旧缓存与跨页签实时同步。
+- **全端响应式与数据流协同**：桌面、平板与移动端自适应切换——涵盖 `AppLayout` 移动端底部导航与抽屉、`RemoteTable` 卡片视图、`SearchBar` 轻量筛选与移动抽屉、`TableActions` 底部操作面板，以及开箱衔接 React Router 与 Redux 的 5 个 HOC。
 - **零依赖 ESM 打包与完整 TypeScript**：采用 Peer Dependencies 模式避免多实例冲突，所有组件、Hook、HOC 与工具函数均提供完整的 TypeScript 6 类型定义与 JSDoc 注释。
 
 ---
@@ -23,7 +24,8 @@
   - [同域宿主布局与 iframe 子系统主题同步](#同域宿主布局与-iframe-子系统主题同步)
 - [组件文档](#组件文档)
   - [布局与响应式](#布局与响应式)
-  - [核心配置与权限](#核心配置与权限)
+  - [核心配置、权限与页面内标注](#核心配置权限与页面内标注)
+  - [统一前端会话管理（Session）](#统一前端会话管理session)
   - [数据展示组件](#数据展示组件)
   - [表单与选择器组件](#表单与选择器组件)
   - [基础 UI、页面路由与反馈](#基础-ui页面路由与反馈)
@@ -58,13 +60,13 @@
 ### 开发环境基准版本
 
 - **React**：`^19.3.1`
-- **Ant Design**：`^6.7.2`（`@ant-design/cssinjs` `^2.1.2`、`@ant-design/icons` `^6.3.4`）
-- **React Router**：`^8.5.3`
-- **Redux / React-Redux**：`^5.0.1` / `^9.3.1`
+- **Ant Design**：`^6.7.4`（`@ant-design/cssinjs` `~2.1.2`、`@ant-design/icons` `^6.3.4`）
+- **React Router**：`^8.5.5`
+- **Redux / React-Redux**：`^5.0.1` / `^9.3.2`
 - **TypeScript**：`^6.0.3`
-- **Vite / Vitest**：`^8.4.0` / `^5.1.2`
-- **ESLint**：`^10.16.0`（原生 Flat Config）
-- **Storybook**：`^10.6.9`
+- **Vite / Vitest**：`^8.4.5` / `^5.1.2`
+- **ESLint**：`^10.17.0`（原生 Flat Config）
+- **Storybook**：`^11.1.0`
 
 ---
 
@@ -309,7 +311,7 @@ if (SAFE_ORIGIN && window.parent !== window) {
 |---|---|---|
 | **适用场景** | 单页业务应用、工作台、门户子应用 | 多业务系统统一聚合门户、多页签工作台 |
 | **路由 / 视图模式** | React Router 单主视图（`children`） | 顶部可拖拽多页签（`iframe` / 自定义 React 内容保活） |
-| **导航特色** | 左侧菜单 + 移动端底部 `MobileTabBar` 与多级子菜单抽屉 | 顶级业务系统切换器 + 左侧导航树 + 悬浮页签操作栏 |
+| **导航特色** | 左侧菜单 + 移动端底部 `MobileTabBar` 与多级子菜单抽屉 | 顶级业务系统切换器 + 左侧导航树 + 顶栏页签快捷操作与右键菜单 |
 | **嵌套协作** | 顶层运行时支持向内嵌同域 `iframe` 广播主题；处于 `iframe` 中（`window.parent !== window`）时自动脱壳并同步父布局主题 | 作为外层总门户，通过 `iframe` 加载各子应用并默认同域广播主题 |
 | **主题与配色** | 两者共用内部全功能主题切换器与统一调色板，浅色外观下侧栏同步为浅色 | 同左 |
 
@@ -372,14 +374,14 @@ const [themeConfig, setThemeConfig] = useState<LayoutThemeConfig>({
 
 #### PortalLayout
 
-多业务系统聚合门户布局组件，支持业务系统下拉切换、左侧导航树、顶部多页签保活、`iframe` 超时检测与手动重试、右侧悬浮页签快捷栏、页签本地持久化、`PortalLayoutRef` 命令式控制以及与 `AppLayout` 一致的全功能主题切换器。
+多业务系统聚合门户布局组件，支持业务系统下拉切换、左侧导航树、顶部多页签保活、`iframe` 超时检测与手动重试、顶栏页签快捷操作（「一键刷新当前 + 更多下拉分组菜单」，移动端 `< 768px` 跟随页签栏自动隐藏，彻底避免遮挡业务内容与抽屉）、任意页签右键上下文菜单、页签本地持久化、`PortalLayoutRef` 命令式控制以及与 `AppLayout` 一致的全功能主题切换器。
 
 **主要 Props（`PortalLayoutProps`）：**
 
 | 分组 | 核心属性 | 说明 |
 |---|---|---|
 | **导航与品牌** | `menus`、`appName`、`appIcon`、`onLogoClick`、`enableSystemSwitch`、`activeSystemId`、`defaultActiveSystemId`、`onSystemChange`、`checkMenuPermission` | 多业务系统树形菜单与权限过滤 |
-| **首页与页签** | `homeTab`、`renderHome`、`showHomeTab`、`initialMenuId`、`initialMenuParam`、`initialTab`、`showTopTabBar`、`showTabActionFloat`、`extraTabActions` | 首页与多页签保活控制 |
+| **首页与页签** | `homeTab`、`renderHome`、`showHomeTab`、`initialMenuId`、`initialMenuParam`、`initialTab`、`showTopTabBar`、`tabActionPlacement`（`'header' \| 'float' \| 'none'`，默认 `'header'`）、`showTabActionFloat`（向后兼容）、`extraTabActions` | 首页、多页签保活、顶栏/悬浮页签操作与右键上下文菜单控制 |
 | **持久化与异步就绪** | `ready`、`persistTabs`、`persistenceKey`、`restorePersistedTabs` | 异步加载菜单时建议先传 `ready={false}`，就绪后置为 `true` 避免空菜单覆盖缓存 |
 | **渲染与回调** | `iframeTimeoutMs`、`appendTimestamp`、`resolveMenuUrl`、`renderTabContent`、`getTabShareLink`、`onMenuClick`、`onTabChange`、`onTabOpen`、`onTabClose`、`onTabRefresh`、`onTabsChange`、`onIframeLoad`、`onCopyLink` | 支持 `iframe` / 新窗口 / 自定义 React 页签渲染 |
 | **主题与折叠** | `theme` / `defaultTheme` / `onThemeChange`、`themeConfig` / `defaultThemeConfig` / `onThemeConfigChange`、`applyThemeToProvider`、`persistTheme`、`syncThemeToIframe`、`themeStorageKey`、`showThemeSwitch`、`themeColorPresets`、`themeRadiusOptions`、`allowCustomPrimaryColor`、`themeSwitchTitle`、`collapsed` / `defaultCollapsed` / `onCollapsedChange`、`breakpointWidth`、`mobileBreakpointWidth` | 与 `AppLayout` 完全一致的受控/自治主题、本地持久化恢复、同域 `iframe` 广播与响应式折叠能力 |
@@ -435,7 +437,7 @@ const { isMobile, type } = useResponsive();
 
 ---
 
-### 核心配置与权限
+### 核心配置、权限与页面内标注
 
 #### ConfigProvider
 
@@ -451,10 +453,11 @@ const { isMobile, type } = useResponsive();
 - `loginPath`（默认 `'/login'`）/ `forbiddenPath`（默认 `'/403'`）
 - `featurePointInspect`：功能点巡检探针配置（`boolean | FeaturePointInspectConfig`，默认启用；支持 `enabled`、`allowedOrigins`、`channel`；将 `ConfigProvider` 放在 `BrowserRouter` / `HashRouter` 内时会自动读取 React Router 去 `basename` 后的真实路由）
 
-**统一鉴权核心与 Hook**：
+**统一鉴权核心、动态路由匹配与 Hook**：
 - `evaluateAccess(target, config, options?)`：统一评估 `featurePoint`、`route` 与 `auth` 权限，返回结构化结果 `{ allowed, source, reason, configured?, requiredPermissions?, requiredRoles? }`（`reason` 支持 `'public' | 'unconfigured' | 'unauthenticated' | 'no_permission_required' | 'granted' | 'denied'`；`permissionIds: []` 等同于 `undefined`，表示无需权限）
 - `checkAccess(target, config)`：返回 `evaluateAccess(target, config).allowed` 布尔值
 - `useAccess()`：在组件中返回 `{ evaluate, check, canFeaturePoint, canRoute, canAuth }`（每次调用动态读取最新 `ConfigProvider` 配置，避免外部权限仓库变更产生过期闭包）
+- **统一动态路由匹配规则**：`getRoutePermission` 与 `FeaturePointInspector` 的 `matchRouteForPathname` 共用同一套 4 级确定性匹配引擎——**严格精确 > 去尾斜杠精确 > 定长参数/通配模板（如 `/admin/appSystem/route/:id`，保证 `:param` 严格优于 `*`）> 子树前缀与尾通配（如 `/admin/appSystem/route/`、`/admin/*`，按静态段数与静态字符数择优，避免浅层 `/*` 遮蔽深层前缀）**；自动折叠连续 `//` 并防护原型链键误命中。
 - **其他权限工具函数**：`getFirstAccessibleRoute`、`getRoutePermission`、`getFeaturePointPermission`、`hasRoutePermission`、`hasFeaturePointPermission`、`normalizeAuthValues`
 
 > **旧版 API 迁移提示**：`Auth`、`AuthProps`、`withAuth`、`WithAuthProps`、`hasAuthPermission`、`AuthPermissionOptions` 以及 `ActionButtonProps` 的 `permission` / `role` / `requireAuth`、`useAccess().canAuth` 均已标注 `@deprecated`。新业务请统一迁移至 `FeaturePoint`、`withRouteAuth`、`evaluateAccess` / `useAccess` 与 `featurePointCode`。
@@ -474,7 +477,7 @@ const { isMobile, type } = useResponsive();
 
 #### FeaturePoint
 
-按功能点编码 `code` 从 `getFeaturePointPermissions()` 查询规则并控制子元素显隐；同时作为方案四巡检探针的采集节点，向子元素透传 `data-ez-fp-code`（巡检激活态下额外注入 `data-ez-fp-state`、`data-ez-fp-hint`、`data-ez-fp-selected`、`data-ez-fp-hidden`）。
+按功能点编码 `code` 从 `getFeaturePointPermissions()` 查询规则并控制子元素显隐；同时作为功能点巡检探针的采集节点，向子元素透传 `data-ez-fp-code`（巡检激活态下额外注入 `data-ez-fp-state`、`data-ez-fp-hint`、`data-ez-fp-selected`、`data-ez-fp-hidden`）。
 - **Props**：`code: string`（必需）、`componentHint?: string`（巡检来源提示）、`children`
 - **默认规则**：未配置的功能点默认**需要登录但不需要权限**；`permissionIds: []` 与 `undefined` 等价（仅需登录）。
 
@@ -484,20 +487,22 @@ const { isMobile, type } = useResponsive();
 </FeaturePoint>
 ```
 
-#### FeaturePointInspect（方案四功能点巡检探针）
+#### FeaturePointInspect（功能点巡检探针）
 
 面向微前端 / 门户 `iframe` 架构的非侵入式页面功能点发现、权限状态预览与点选定位能力：
 - **子应用侧**：`ConfigProvider` 默认自动挂载 `FeaturePointInspectProvider`，收集 `FeaturePoint`、`SearchBar`（`addMenuCode` / `deleteMenuCode` / `extraActions[].featurePointCode`）、`TableActions`（桌面与移动端 `MobileActionSheet`）以及命令式 `hasFeaturePointPermission` / `evaluateAccess({ type: 'featurePoint', code })` 调用，并向安全同源或 `allowedOrigins` 白名单内的父门户上报 `ready`、`snapshot`、`select` 事件。
 - **门户宿主侧**：提供 `useFeaturePointInspectHost({ activeTabKey, channel, allowedOrigins, onSelect, onSnapshot })` Hook，支持 `registerIframe`、`pruneIframes`、`enterInspect`、`exitInspect`、`setInspectMode`（`'inspect' | 'interact'`）、`setRolePreview`（纯内存预览登录态与权限，不篡改业务会话）、`highlightCode`、`syncPermissions`、`requestSnapshot`，并内置激活页签严格隔离与非通配符 Origin 安全校验。
 - **协议与辅助导出**：`EZ_FP_INSPECT_CHANNEL`、`EZ_FP_INSPECT_HOST_MESSAGE_TYPE`、`EZ_FP_INSPECT_PROBE_MESSAGE_TYPE`、`isInspectOriginAllowed`、`normalizeInspectPathname`、`isInspectHostMessage`、`isInspectProbeMessage`、`createInspectHostMessage`、`createInspectProbeMessage`、`postInspectHostMessage`、`postInspectProbeMessage`、`useFeaturePointInspect`。
 
-#### FeaturePointInspector（通用应用内功能点可视化标注器）
+#### FeaturePointInspector（通用应用内功能点与前端路由可视化标注器）
 
-内置悬浮可拖拽工具条、可搜索角色视角选择器、本页功能点审计清单及配置抽屉，支持桌面 / 平板 / 手机三端自适应与亮暗主题自动适配；当子应用被外层门户宿主通过 `postMessage` 接管巡检控制（`inspect.hostConnected === true`）时默认自动隐身退让，避免双工具条冲突。
+内置可拖拽悬浮按钮与展开工具条、可搜索角色视角选择器、本页功能点审计清单（`RouteAuditPopover`）、功能点配置抽屉（`InspectConfigDrawer`）及前端路由配置抽屉（`RouteConfigDrawer`），支持桌面 / 平板 / 手机三端自适应与亮暗主题自动适配；当子应用被外层门户宿主通过 `postMessage` 接管巡检控制（`inspect.hostConnected === true`）时默认自动隐身退让，避免双工具条冲突。
 
-- **开箱对接 `easy-auth-client`**：未传 `adapter` 时自动复用 `ConfigProvider` 中的 `request` / `responseIsSuccess`，调用 `createEasyAuthClientInspectorAdapter({ basePath })` 对接 `/featurePointInspect/**` 接口。
+- **功能点实时配置（`InspectConfigDrawer`）**：支持页面圈选一键建档、修改规则、删除功能点与查看可访问角色预览；新建/编辑时支持**抽屉内联「+ 新建权限」**（创建后自动加入下拉并选中），新建功能点时支持**归属路由旁内联「+ 新建路由」**，全程页内闭环。
+- **前端路由实时标注（`RouteConfigDrawer`）**：通过工具条「本页路由」或本页清单顶部路由条进入，支持新建、编辑、级联预警删除当前应用前端路由及查看可访问角色与实时可见性；路径支持自由编辑，检测到具体动态 ID（如 ObjectId、UUID、数字 ID 等）时自动给出**一键转为前缀（`/xxx/`）或参数模板（`/xxx/:id`）**建议避免脏数据；命中父级前缀路由时明确提示并提供「为当前页新建独立路由」防误覆盖父路由。
+- **开箱对接 `easy-auth-client`**：未传 `adapter` 时自动复用 `ConfigProvider` 中的 `request` / `responseIsSuccess`，调用 `createEasyAuthClientInspectorAdapter({ basePath })` 对接 `/featurePointInspect/**`（含 `capabilities`、`catalog`、`featurePoints`、`routes`、`searchRoles`、`rolePermissions`、`accessibleRoles`、`routeAccessibleRoles`、`save`、`update`、`delete`、`createPermission`、`saveRoute`、`updateRoute`、`deleteRoute`）。
 - **核心 Props（`FeaturePointInspectorProps`）**：`adapter?`、`apiBasePath?`（默认 `'/featurePointInspect'`）、`capabilities?`、`hideWhenHostConnected?`（默认 `true`）、`storageKey?`、`onPermissionsSynced?`、`onRoutesSynced?`。
-- **配套工具导出**：`createEasyAuthClientInspectorAdapter`、`matchRouteForPathname`、`buildFeaturePointPermissionMap`、`buildRoutePermissionMap`、`filterRolesByKeyword`。
+- **配套工具导出**：`createEasyAuthClientInspectorAdapter`、`matchRouteForPathname`、`isExactOrParamRouteMatch`、`suggestGeneralizedRoutePaths`、`validateRoutePathInput`、`buildFeaturePointPermissionMap`、`buildRoutePermissionMap`、`filterRolesByKeyword`。
 
 ```tsx
 import { ConfigProvider, FeaturePointInspector } from 'ez-react-antd';
@@ -520,6 +525,52 @@ import { ConfigProvider, FeaturePointInspector } from 'ez-react-antd';
     onRoutesSynced={(routePermissionMap) => session.setRoutePermissions(routePermissionMap)}
   />
 </ConfigProvider>;
+```
+
+---
+
+### 统一前端会话管理（Session）
+
+面向门户及多同域业务子系统的统一前端会话与权限缓存引擎，解决同域多应用重复存档案、换号旧缓存串权、登出误用 `localStorage.clear()` 清空主题与其他应用缓存、以及并发 `1203` 误删新会话等问题。
+
+#### 核心设计
+
+- **双层存储架构**：
+  - **同域共享档案层**（默认 `localStorage` 键 `EZ_SHARED_USER_PROFILE_KEY = 'ez-react-antd:shared-user-profile'`）：仅存自然人基础档案（`userId`、`userName`、`nick`、`avatar`、`email`、`phone` 等）与令牌短指纹，**绝不存明文 JWT 与任何应用权限/角色**。
+  - **应用隔离授权层**（`${storagePrefix}session` / `${storagePrefix}routePermissions` / `${storagePrefix}featurePointPermissions`）：按业务前缀严格隔离各子系统的权限、角色、路由及功能点配置缓存。
+- **Cookie 为令牌唯一真相源**：`getUserToken()` 优先读取令牌 Cookie（名称支持通过 `tokenCookieName` 配置，默认 `'x-auth-token'`）；读取任何缓存时均实时比对 `tokenFingerprint` 与 `userId`，同域任一应用切换账号后，其他应用的旧权限缓存即刻失效。
+- **安全清理与竞态保护**：`removeUserInfo({ expectedToken, clearShared })` 仅清理当前 `storagePrefix` 前缀项（绝不调用 `localStorage.clear()`）；收到延迟 `1203` 时传入原请求的 `expectedToken`，若 Cookie 已被其他页签更新为新令牌，则不会误删新会话的 Cookie 与共享档案。
+- **秒级 Cookie 写入与跨页签实时同步**：`setTokenCookie(token, expiresAtMs)` 正确按秒设置 `max-age`；`subscribe()` 与 `useSessionUserInfo(session)` 监听本页签更新及同域跨标签页 `storage` 事件，自动同步头像/昵称变更与登出态。
+
+#### 导出 API
+
+- 工厂与 Hook：`createEzSessionManager<TUser>(options)`、`useSessionUserInfo(session)`
+- 常量与工具：`EZ_SHARED_USER_PROFILE_KEY`、`DEFAULT_TOKEN_COOKIE_NAME`（`'x-auth-token'`）、`DEFAULT_SESSION_CACHE_EXPIRES_MS`（5 分钟）、`computeTokenFingerprint`
+- 主要配置项（`CreateEzSessionManagerOptions`）：`storagePrefix`（必填，支持字符串或动态函数）、`sharedProfileKey?`、`tokenCookieName?`、`cookiePath?`、`cookieDomain?`、`cacheExpiresMs?`
+
+```tsx
+import { createEzSessionManager, useSessionUserInfo, type EzSessionUserInfo } from 'ez-react-antd';
+
+// 1. 各子系统仅需传入自身 storagePrefix 创建单例 session（令牌 Cookie 名默认 x-auth-token，可按需自定义）
+export const session = createEzSessionManager<EzSessionUserInfo>({
+  storagePrefix: () => SysConfig.storagePrefix,
+  // tokenCookieName: 'my-auth-token', // 可选，默认 'x-auth-token'
+});
+
+// 2. 登录页写入 Cookie（expiresAtMs 为毫秒时间戳）与用户信息
+session.setTokenCookie(userInfo.userToken, userInfo.userTokenExpiresIn);
+session.setUserInfo(userInfo);
+
+// 3. 请求拦截器统一注入 Cookie 优先令牌，1203 时传入 expectedToken 防并发误删
+const requestToken = session.getUserToken();
+// 收到 1203 时：
+session.removeUserInfo({ expectedToken: requestToken });
+
+// 4. 在布局或顶栏组件中响应式订阅共享用户档案
+function HeaderUser() {
+  const userInfo = useSessionUserInfo(session);
+  return <span>{userInfo?.nick || userInfo?.userName}</span>;
+}
 ```
 
 ---
@@ -589,7 +640,7 @@ import { ConfigProvider, FeaturePointInspector } from 'ez-react-antd';
 
 与 Redux 集成的自适应搜索栏：桌面端视口（`>= 600px`）自动呈现单行轻量筛选 + 更多筛选浮层与已选条件条（按容器宽度自动折叠，桌面窄容器下仍保持浮层形态），移动端视口（`< 600px`）自动切换为紧凑搜索条 + 底部筛选抽屉；支持通过 `mobileMode`（`'auto' | 'desktop' | 'mobile'`）显式控制展示形态。
 
-- **核心 Props（`SearchBarProps`）**：`modelName`（必需）、`paramName`、`dataStore`、`queryMethod`、`onValuesChange`、`onSearch`、`disabled`、`mobileMode`、`showAddMenu` / `addMenuCode` / `addMenuName` / `addMenuIcon` / `showAddMenuIcon` / `onClickAdd`、`showDeleteMenu` / `deleteMenuCode` / `deleteMenuName` / `onClickDelete`。
+- **核心 Props（`SearchBarProps`）**：`modelName`（必需）、`paramName`、`dataStore`、`queryMethod`、`onValuesChange`、`onSearch`、`disabled`、`mobileMode`、`showAddMenu` / `addMenuCode` / `addMenuName` / `addMenuIcon` / `showAddMenuIcon` / `onClickAdd`、`showDeleteMenu` / `deleteMenuCode` / `deleteMenuName` / `onClickDelete`、`extraActions?: SearchBarExtraAction[]`（扩展动作按钮，支持绑定 `featurePointCode` 与语义色调 `tone`）。
 - 注：`moreItem` 已标记 `@deprecated`，请将所有 `SearchBar.Item` 按优先级直接写在 `children` 中，组件会按容器宽度自动折叠。
 
 ```tsx
