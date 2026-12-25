@@ -25,6 +25,7 @@ export type {
   PortalOpenTabOptions,
   PortalHomeRenderContext,
   PortalTabRenderHelpers,
+  PortalTabActionPlacement,
   PortalTabActionItem,
   PortalMenuPermissionChecker,
   PortalPersistedTab,

@@ -205,7 +205,15 @@ export interface PortalTabRenderHelpers {
 }
 
 /**
- * 悬浮页签操作项配置
+ * 门户页签快捷操作菜单展示位置
+ * - `'header'`：固定在顶部页签栏右侧末端（默认，零遮挡内容区）
+ * - `'float'`：悬浮在页面右侧中部（兼容旧版样式）
+ * - `'none'`：隐藏页签快捷操作入口
+ */
+export type PortalTabActionPlacement = 'header' | 'float' | 'none';
+
+/**
+ * 页签快捷操作项配置
  */
 export interface PortalTabActionItem {
   /** 操作唯一标识 */
@@ -385,9 +393,11 @@ export interface PortalLayoutProps extends PortalHeaderMenuProps {
   restorePersistedTabs?: boolean;
   /** 是否展示顶部页签栏，默认 true */
   showTopTabBar?: boolean;
-  /** 是否展示右侧悬浮页签操作按钮，默认 true */
+  /** 页签快捷操作入口展示位置，默认 `'header'`（位于顶部页签栏右端，不遮挡内容区） */
+  tabActionPlacement?: PortalTabActionPlacement;
+  /** 是否展示页签快捷操作入口（向后兼容旧属性，传入 false 且未指定 tabActionPlacement 时隐藏），默认 true */
   showTabActionFloat?: boolean;
-  /** 额外的悬浮页签操作项 */
+  /** 额外的页签快捷操作项 */
   extraTabActions?: PortalTabActionItem[];
   /** iframe 加载超时时间（毫秒） */
   iframeTimeoutMs?: number;

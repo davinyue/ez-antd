@@ -220,6 +220,7 @@ const PortalLayoutInner = forwardRef<PortalLayoutRef, PortalLayoutInnerProps>((p
     persistenceKey = PORTAL_LAYOUT_CONSTANTS.DEFAULT_PERSISTENCE_KEY,
     restorePersistedTabs = true,
     showTopTabBar = true,
+    tabActionPlacement,
     showTabActionFloat = true,
     extraTabActions,
     iframeTimeoutMs = PORTAL_LAYOUT_CONSTANTS.DEFAULT_IFRAME_TIMEOUT_MS,
@@ -962,25 +963,30 @@ const PortalLayoutInner = forwardRef<PortalLayoutRef, PortalLayoutInnerProps>((p
     [buildTabFromMenu, onTabRefresh, onTabsChange]
   );
 
-  const copyActiveTabLink = useCallback(async () => {
-    const currentKey = activeTabKeyRef.current;
-    const activeTab = tabsRef.current.find((tab) => tab.key === currentKey);
-    if (!activeTab || activeTab.isHome) {
-      return;
-    }
+  const copyTabLink = useCallback(
+    async (targetKey?: string) => {
+      const currentKey = targetKey ?? activeTabKeyRef.current;
+      const targetTab = tabsRef.current.find((tab) => tab.key === currentKey);
+      if (!targetTab || targetTab.isHome) {
+        return;
+      }
 
-    const link = getTabShareLink ? getTabShareLink(activeTab) : buildDefaultShareLink(activeTab);
-    const copied = await copyTextToClipboard(link);
-    if (onCopyLink) {
-      onCopyLink(link, copied, activeTab);
-      return;
-    }
-    if (copied) {
-      feedback.message.success('链接已复制');
-    } else {
-      feedback.message.error('复制失败，请手动复制浏览器地址');
-    }
-  }, [feedback.message, getTabShareLink, onCopyLink]);
+      const link = getTabShareLink
+        ? getTabShareLink(targetTab)
+        : buildDefaultShareLink(targetTab);
+      const copied = await copyTextToClipboard(link);
+      if (onCopyLink) {
+        onCopyLink(link, copied, targetTab);
+        return;
+      }
+      if (copied) {
+        feedback.message.success('链接已复制');
+      } else {
+        feedback.message.error('复制失败，请手动复制浏览器地址');
+      }
+    },
+    [feedback.message, getTabShareLink, onCopyLink]
+  );
 
   useImperativeHandle(
     ref,
@@ -1122,6 +1128,8 @@ const PortalLayoutInner = forwardRef<PortalLayoutRef, PortalLayoutInnerProps>((p
   const canCloseOthers = tabs.some((tab) => tab.key !== activeTabKey && checkTabClosable(tab));
   const canCloseAll = tabs.some((tab) => checkTabClosable(tab));
   const canCopyLink = Boolean(activeTab && !activeTab.isHome);
+  const resolvedTabActionPlacement =
+    tabActionPlacement ?? (showTabActionFloat ? 'header' : 'none');
 
   const currentSystemTitle =
     currentSystem?.title
@@ -1286,6 +1294,28 @@ const PortalLayoutInner = forwardRef<PortalLayoutRef, PortalLayoutInnerProps>((p
                     activeKey={activeTabKey}
                     onClick={activateTab}
                     onClose={closeTab}
+                    onRefreshTab={refreshTab}
+                    onCloseOthers={closeOtherTabs}
+                    onCloseAll={closeAllTabs}
+                    onCopyTabLink={copyTabLink}
+                    extraTabActions={extraTabActions}
+                  />
+                )}
+                {resolvedTabActionPlacement === 'header' && (
+                  <TabActionFloat
+                    placement="header"
+                    hasActiveTab={tabs.length > 0 && Boolean(activeTab)}
+                    canRefreshCurrent={canRefreshCurrent}
+                    canCloseCurrent={canCloseCurrent}
+                    canCloseOthers={canCloseOthers}
+                    canCloseAll={canCloseAll}
+                    canCopyLink={canCopyLink}
+                    onRefresh={() => refreshTab()}
+                    onCloseCurrent={() => closeTab(activeTabKey)}
+                    onCloseOthers={() => closeOtherTabs()}
+                    onCloseAll={closeAllTabs}
+                    onCopyLink={() => copyTabLink()}
+                    extraActions={extraTabActions}
                   />
                 )}
               </div>
@@ -1320,8 +1350,9 @@ const PortalLayoutInner = forwardRef<PortalLayoutRef, PortalLayoutInnerProps>((p
                 items={tabPaneItems}
                 onChange={activateTab}
               />
-              {showTabActionFloat && (
+              {resolvedTabActionPlacement === 'float' && (
                 <TabActionFloat
+                  placement="float"
                   hasActiveTab={tabs.length > 0 && Boolean(activeTab)}
                   canRefreshCurrent={canRefreshCurrent}
                   canCloseCurrent={canCloseCurrent}
@@ -1332,7 +1363,7 @@ const PortalLayoutInner = forwardRef<PortalLayoutRef, PortalLayoutInnerProps>((p
                   onCloseCurrent={() => closeTab(activeTabKey)}
                   onCloseOthers={() => closeOtherTabs()}
                   onCloseAll={closeAllTabs}
-                  onCopyLink={copyActiveTabLink}
+                  onCopyLink={() => copyTabLink()}
                   extraActions={extraTabActions}
                 />
               )}

@@ -406,7 +406,7 @@ describe('PortalLayout', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '页签操作' }));
+    // 顶栏外露的刷新按钮直接刷新当前激活页签
     fireEvent.click(screen.getByRole('button', { name: '刷新当前' }));
 
     expect(onTabRefresh).toHaveBeenCalledWith(
@@ -1172,8 +1172,8 @@ describe('PortalLayout', () => {
     const iframeContainer = container.querySelector('.portal_iframe_container') as HTMLElement;
     expect(Array.from(iframeContainer.classList).some((cls) => cls.startsWith('ez-css-'))).toBe(true);
 
-    const floatBox = container.querySelector('.portal_tab_action_float') as HTMLElement;
-    expect(Array.from(floatBox.classList).some((cls) => cls.startsWith('ez-css-'))).toBe(true);
+    const tabActionBox = container.querySelector('.portal_tab_action_header') as HTMLElement;
+    expect(Array.from(tabActionBox.classList).some((cls) => cls.startsWith('ez-css-'))).toBe(true);
 
     // 验证系统选择器弹层挂载了相同 hashId
     const combobox = screen.getByRole('combobox');
@@ -2523,5 +2523,65 @@ describe('PortalLayout', () => {
     expect(allStyles).toMatch(
       /\.portal_header_menu_box\{[^}]*height:100%[^}]*line-height:normal/,
     );
+  });
+
+  it('defaults tab actions to header placement without floating ball, supports float/none compatibility, and supports right-click copy link on inactive tabs', async () => {
+    const menus = createSampleMenus();
+    const layoutRef = createRef<PortalLayoutRef>();
+    const onCopyLink = vi.fn();
+
+    const { container, rerender } = render(
+      <PortalLayout
+        ref={layoutRef}
+        menus={menus}
+        initialMenuId="a-users"
+        getTabShareLink={(tab) => `https://portal.test/share/${tab.key}`}
+        onCopyLink={onCopyLink}
+      />,
+    );
+
+    // 默认位于顶栏页签右端，不渲染右侧悬浮球
+    expect(container.querySelector('.portal_tab_action_header')).not.toBeNull();
+    expect(container.querySelector('.portal_tab_action_float')).toBeNull();
+
+    // 再打开第二个页签，此时 a-users 为非激活页签
+    act(() => {
+      layoutRef.current?.openMenu('a-roles');
+    });
+    expect(layoutRef.current?.getActiveTabKey()).toBe('a-roles');
+
+    // 右键非激活页签「用户管理」并复制链接，应精准复制 a-users 的链接而非当前激活页签
+    const usersTab = container.querySelectorAll('.portal_top_tab_bar_item')[0] as HTMLElement;
+    fireEvent.contextMenu(usersTab, { clientX: 180, clientY: 44 });
+    fireEvent.click(screen.getByRole('button', { name: '复制链接' }));
+    await waitFor(() => {
+      expect(onCopyLink).toHaveBeenCalledWith(
+        'https://portal.test/share/a-users',
+        true,
+        expect.objectContaining({ key: 'a-users' }),
+      );
+    });
+
+    // 显式指定 tabActionPlacement="float" 时兼容展示悬浮球
+    rerender(
+      <PortalLayout
+        ref={layoutRef}
+        menus={menus}
+        tabActionPlacement="float"
+      />,
+    );
+    expect(container.querySelector('.portal_tab_action_header')).toBeNull();
+    expect(container.querySelector('.portal_tab_action_float')).not.toBeNull();
+
+    // showTabActionFloat={false} 保持向后兼容完全隐藏
+    rerender(
+      <PortalLayout
+        ref={layoutRef}
+        menus={menus}
+        showTabActionFloat={false}
+      />,
+    );
+    expect(container.querySelector('.portal_tab_action_header')).toBeNull();
+    expect(container.querySelector('.portal_tab_action_float')).toBeNull();
   });
 });
