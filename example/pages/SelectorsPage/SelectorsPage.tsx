@@ -189,7 +189,7 @@ const SelectorsPage: React.FC = () => {
                     modalSelectedProducts.map((item) => (
                       <Tag
                         key={item.id}
-                        color="blue"
+                        color="processing"
                         closable
                         onClose={() =>
                           setModalSelectedProducts((prev) => prev.filter((p) => p.id !== item.id))

@@ -33,12 +33,12 @@ interface CatalogItem {
 
 const CATALOG_ITEMS: CatalogItem[] = [
   {
-    title: 'AdminLayout 后台布局',
-    path: '/layout/admin-layout',
+    title: 'AppLayout 应用布局',
+    path: '/layout/app-layout',
     category: '布局与响应式',
     icon: <LayoutOutlined />,
-    description: '完整后台壳层：侧边栏折叠、亮暗主题切换、用户下拉菜单、顶部扩展区与移动端底部导航栏。',
-    exports: ['AdminLayout'],
+    description: '完整单应用壳层：侧边栏折叠、主题与主色切换、用户下拉菜单、顶部扩展区与移动端底部导航栏（原 AdminLayout 仍兼容导出）。',
+    exports: ['AppLayout', 'AdminLayout'],
   },
   {
     title: 'PortalLayout 门户布局',
@@ -169,7 +169,7 @@ const OverviewPage: React.FC = () => {
         components={['React 19', 'Ant Design 6', 'Vite 8', '热更新']}
         extra={
           <Space size={8} wrap>
-            <Tag color="geekblue">
+            <Tag color="processing">
               当前断点：{responsive.type.toUpperCase()} ({responsive.width}px)
             </Tag>
             <Tag color={auth.isAuthenticated ? 'success' : 'error'}>

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { ConfigProvider, theme } from 'antd';
 import IframeContainer from './IframeContainer';
 
 describe('PortalLayout IframeContainer', () => {
@@ -170,5 +171,43 @@ describe('PortalLayout IframeContainer', () => {
 
     expect(vi.getTimerCount()).toBe(0);
     expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it('hides iframe via loading modifier class while loading and reveals it on load or timeout', () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(
+      <ConfigProvider theme={{ algorithm: theme.darkAlgorithm }}>
+        <IframeContainer title="服务注册" src="/eureka-fe/admin/application/list" timeoutMs={2000} />
+      </ConfigProvider>
+    );
+
+    const iframe = container.querySelector('iframe') as HTMLIFrameElement;
+    const loadingOverlay = container.querySelector('.portal_iframe_container_loading') as HTMLElement;
+    expect(iframe).toHaveClass('portal_iframe_container_frame_loading');
+    expect(loadingOverlay).not.toBeNull();
+    expect(getComputedStyle(loadingOverlay).backgroundColor).toBe('rgb(0, 0, 0)');
+    expect(getComputedStyle(iframe).opacity).toBe('0');
+
+    fireEvent.load(iframe);
+    expect(iframe).not.toHaveClass('portal_iframe_container_frame_loading');
+    expect(container.querySelector('.portal_iframe_container_loading')).toBeNull();
+
+    rerender(
+      <ConfigProvider theme={{ algorithm: theme.darkAlgorithm }}>
+        <IframeContainer
+          title="服务注册"
+          src="/eureka-fe/admin/application/list"
+          reloadToken={1}
+          timeoutMs={2000}
+        />
+      </ConfigProvider>
+    );
+    expect(iframe).toHaveClass('portal_iframe_container_frame_loading');
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(iframe).not.toHaveClass('portal_iframe_container_frame_loading');
+    expect(container.querySelector('.portal_iframe_container_timeout')).not.toBeNull();
   });
 });

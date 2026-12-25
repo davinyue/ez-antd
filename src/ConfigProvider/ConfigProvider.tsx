@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
+import { FeaturePointInspectProvider } from '../FeaturePointInspect/FeaturePointInspectContext';
 import type { EzAntdConfig } from './types';
 import { defaultConfig } from './defaults';
 
@@ -32,81 +33,7 @@ export const useUpdateConfig = () => useContext(UpdateConfigContext);
 
 /**
  * 全局配置提供者组件
- * 用于为整个应用提供全局配置，支持动态更新配置
- * 
- * @example
- * // 基本用法
- * import { ConfigProvider } from 'ez-react-antd';
- * import request from './utils/request';
- * import session from './utils/session';
- * 
- * <ConfigProvider value={{
- *   request: request,
- *   isAuthenticated: () => session.isAuthenticated(),
- *   hasPermission: (permission) => session.hasPermission(permission),
- *   hasRole: (role) => session.hasRole(role),
- *   loginPath: '/login',
- *   forbiddenPath: '/403',
- * }}>
- *   <App />
- * </ConfigProvider>
- * 
- * @example
- * // 方案 1：应用启动时加载权限配置（适合已登录用户刷新页面）
- * import { ConfigProvider } from 'ez-react-antd';
- * 
- * <ConfigProvider value={{
- *   isAuthenticated: () => session.isAuthenticated(),
- *   hasPermission: (permission) => session.hasPermission(permission),
- *   // 使用函数形式，从 sessionStorage 动态获取
- *   getRoutePermissions: () => {
- *     const cached = sessionStorage.getItem('routePermissions');
- *     return cached ? JSON.parse(cached) : {};
- *   },
- *   getFeaturePermissions: () => {
- *     const cached = sessionStorage.getItem('featurePermissions');
- *     return cached ? JSON.parse(cached) : {};
- *   },
- * }}>
- *   <App />
- * </ConfigProvider>
- * 
- * @example
- * // 方案 2：登录后保存权限配置到 sessionStorage
- * import { useUpdateConfig } from 'ez-react-antd';
- * 
- * function LoginPage() {
- *   const handleLogin = async (values) => {
- *     // 1. 登录
- *     await loginAPI(values);
- *     
- *     // 2. 加载权限配置
- *     const routePermissions = await loadRoutePermissions();
- *     const buttonPermissions = await loadButtonPermissions();
- *     
- *     // 3. 保存到 sessionStorage（页面刷新时可恢复）
- *     sessionStorage.setItem('routePermissions', JSON.stringify(routePermissions));
- *     sessionStorage.setItem('buttonPermissions', JSON.stringify(buttonPermissions));
- *     
- *     // 4. 跳转
- *     navigate('/dashboard');
- *   };
- * 
- *   return <LoginForm onSubmit={handleLogin} />;
- * }
- * 
- * @example
- * // 退出登录时清空权限配置
- * function UserMenu() {
- *   const handleLogout = () => {
- *     session.clearUserInfo();
- *     sessionStorage.removeItem('routePermissions');
- *     sessionStorage.removeItem('buttonPermissions');
- *     navigate('/login');
- *   };
- * 
- *   return <Button onClick={handleLogout}>退出登录</Button>;
- * }
+ * 用于为整个应用提供全局配置，支持动态更新配置与功能点巡检探针集成
  */
 export const ConfigProvider: React.FC<{
   /** 子组件 */
@@ -117,22 +44,26 @@ export const ConfigProvider: React.FC<{
   // 使用 state 管理配置，支持动态更新
   const [config, setConfig] = useState<EzAntdConfig>(() => ({
     ...defaultConfig,
-    ...value
+    ...value,
   }));
 
   // 更新配置的方法
   const updateConfig = useCallback((newConfig: Partial<EzAntdConfig>) => {
-    setConfig(prevConfig => ({
+    setConfig((prevConfig) => ({
       ...prevConfig,
-      ...newConfig
+      ...newConfig,
     }));
   }, []);
 
   return (
-    <ConfigContext.Provider value={config}>
-      <UpdateConfigContext.Provider value={updateConfig}>
-        {children}
-      </UpdateConfigContext.Provider>
-    </ConfigContext.Provider>
+    <UpdateConfigContext.Provider value={updateConfig}>
+      <FeaturePointInspectProvider config={config}>
+        {(effectiveConfig) => (
+          <ConfigContext.Provider value={effectiveConfig}>
+            {children}
+          </ConfigContext.Provider>
+        )}
+      </FeaturePointInspectProvider>
+    </UpdateConfigContext.Provider>
   );
 };

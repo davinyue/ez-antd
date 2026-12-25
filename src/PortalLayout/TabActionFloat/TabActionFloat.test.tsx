@@ -132,4 +132,69 @@ describe('PortalLayout TabActionFloat', () => {
     fireEvent.click(screen.getByRole('button', { name: '固定页签' }));
     expect(onExtra).toHaveBeenCalledTimes(1);
   });
+
+  it('supports compact header placement with quick refresh, click-only dropdown, and Escape/outside/blur dismiss', () => {
+    const onRefresh = vi.fn();
+    const onCloseCurrent = vi.fn();
+    const onCloseOthers = vi.fn();
+    const onCloseAll = vi.fn();
+    const onCopyLink = vi.fn();
+
+    const { container } = render(
+      <TabActionFloat
+        placement="header"
+        hasActiveTab
+        canRefreshCurrent
+        canCloseCurrent
+        onRefresh={onRefresh}
+        onCloseCurrent={onCloseCurrent}
+        onCloseOthers={onCloseOthers}
+        onCloseAll={onCloseAll}
+        onCopyLink={onCopyLink}
+      />
+    );
+
+    const headerRoot = container.querySelector('.portal_tab_action_header') as HTMLElement;
+    expect(headerRoot).not.toBeNull();
+    expect(container.querySelector('.portal_tab_action_float')).toBeNull();
+
+    // 顶栏模式不支持悬停误触展开
+    fireEvent.mouseEnter(headerRoot);
+    expect(container.querySelector('.portal_tab_action_float_menu')).toBeNull();
+
+    // 一键刷新按钮直接触发刷新
+    fireEvent.click(screen.getByRole('button', { name: '刷新当前' }));
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+
+    // 点击更多触发器展开分组菜单，且菜单内不重复展示「刷新当前」
+    const trigger = screen.getByRole('button', { name: '页签操作' });
+    fireEvent.click(trigger);
+    const menu = container.querySelector('.portal_tab_action_float_menu') as HTMLElement;
+    expect(menu).not.toBeNull();
+    expect(menu.querySelector('[aria-label="刷新当前"]')).toBeNull();
+    expect(menu.querySelector('[aria-label="复制链接"]')).not.toBeNull();
+
+    // Escape 自动关闭
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(container.querySelector('.portal_tab_action_float_menu')).toBeNull();
+
+    // window blur（焦点切入 iframe）自动关闭
+    fireEvent.click(trigger);
+    expect(container.querySelector('.portal_tab_action_float_menu')).not.toBeNull();
+    fireEvent.blur(window);
+    expect(container.querySelector('.portal_tab_action_float_menu')).toBeNull();
+
+    // 点击菜单外部自动关闭
+    fireEvent.click(trigger);
+    fireEvent.mouseDown(document.body);
+    expect(container.querySelector('.portal_tab_action_float_menu')).toBeNull();
+
+    // 移动端（<= 767.98px）应随 TopTabBar 一并隐藏
+    const allStyles = Array.from(document.head.querySelectorAll('style'))
+      .map((el) => el.textContent || '')
+      .join('\n');
+    expect(allStyles).toMatch(
+      /@media\s*\(max-width:\s*767\.98px\)\{[^}]*\.portal_tab_action_header\{[^}]*display:none/,
+    );
+  });
 });

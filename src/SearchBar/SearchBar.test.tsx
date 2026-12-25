@@ -3,9 +3,9 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
-import { createStore, UnknownAction } from 'redux';
-import { DatePicker, Input, Select } from 'antd';
-import SearchBar from './SearchBar';
+import { legacy_createStore as createStore, UnknownAction } from 'redux';
+import { ConfigProvider as AntdConfigProvider, DatePicker, Input, Select, theme as antdTheme } from 'antd';
+import SearchBar, { SearchBar as SearchBarClass } from './SearchBar';
 import RemoteSelect from '../RemoteSelect';
 import { ConfigContext } from '../ConfigProvider';
 
@@ -511,6 +511,7 @@ describe('SearchBar', () => {
       const { container } = renderSearchBar(
         <SearchBar
           modelName='user'
+          // eslint-disable-next-line @typescript-eslint/no-deprecated -- 兼容测试：验证已废弃 moreItem 属性在桌面端浮层渲染
           moreItem={
             <SearchBar.Item label='邮箱' name='email'>
               <Input />
@@ -951,11 +952,14 @@ describe('SearchBar', () => {
       const { container, dispatchedActions } = renderSearchBar(
         <SearchBar
           modelName='route'
+          // eslint-disable-next-line @typescript-eslint/no-deprecated -- 兼容测试：验证已废弃 moreItem 属性内的选项解析
           moreItem={
             <>
               <SearchBar.Item label='路由类型' name='routeType'>
                 <Select>
+                  {/* eslint-disable-next-line @typescript-eslint/no-deprecated -- 兼容测试：验证旧 Select.Option 子节点解析 */}
                   <Select.Option value='FRONTEND'>前端路由</Select.Option>
+                  {/* eslint-disable-next-line @typescript-eslint/no-deprecated -- 兼容测试：验证旧 Select.Option 子节点解析 */}
                   <Select.Option value='BACKEND'>后端接口</Select.Option>
                 </Select>
               </SearchBar.Item>
@@ -1341,6 +1345,543 @@ describe('SearchBar', () => {
           overflowSingleRender.container.querySelector('.ez-search-bar__filter-btn')
         ).toBeInTheDocument();
       });
+    });
+  });
+
+  describe('CSS-in-JS theme & dynamic prefixCls support', () => {
+    it('attaches hashId to SearchBar, ActiveFilterBar, FilterPopoverPanel, and MobileFilterDrawer and reflects theme tokens', async () => {
+      const { container } = renderSearchBar(
+        <AntdConfigProvider
+          theme={{
+            algorithm: antdTheme.darkAlgorithm,
+            token: {
+              colorPrimary: '#722ed1',
+            },
+          }}
+        >
+          <SearchBar modelName='user' showAddMenu>
+            <SearchBar.Item label='用户名' name='username'>
+              <Input />
+            </SearchBar.Item>
+            <SearchBar.Item label='角色' name='role'>
+              <Input />
+            </SearchBar.Item>
+            <SearchBar.Item label='状态' name='status'>
+              <Select options={[{ label: '启用', value: '1' }]} />
+            </SearchBar.Item>
+          </SearchBar>
+        </AntdConfigProvider>,
+        { width: 720, modelName: 'user', initialQueryParam: { status: '1' } }
+      );
+
+      const rootEl = container.querySelector('.table_search_bar') as HTMLElement;
+      const rootHash = rootEl.className.match(/\bez-css-[a-z0-9]+\b/)?.[0] ?? '';
+      expect(rootHash).not.toBe('');
+
+      const popoverDialog = document.body.querySelector('.ez-filter-popover') as HTMLElement;
+      const popoverHash = popoverDialog.className.match(/\bez-css-[a-z0-9]+\b/)?.[0] ?? '';
+      expect(popoverHash).not.toBe('');
+      const popoverBody = popoverDialog.querySelector('.ez-filter-popover__body') as HTMLElement;
+
+      const drawer = document.body.querySelector('.ez-mobile-filter-drawer') as HTMLElement;
+      const drawerHash = drawer.className.match(/\bez-css-[a-z0-9]+\b/)?.[0] ?? '';
+      expect(drawerHash).not.toBe('');
+      const drawerSheet = drawer.querySelector('.ez-mobile-filter-drawer__sheet') as HTMLElement;
+
+      let activeBar!: HTMLElement;
+      await waitFor(() => {
+        activeBar = container.querySelector('.ez-active-filter-bar') as HTMLElement;
+        expect(activeBar).toBeInTheDocument();
+        expect(activeBar.className).toMatch(/\bez-css-[a-z0-9]+\b/);
+      });
+      const activeBarHash = activeBar.className.match(/\bez-css-[a-z0-9]+\b/)?.[0] ?? '';
+      const activeBarChip = activeBar.querySelector('.ez-active-filter-bar__chip') as HTMLElement;
+
+      const styleTexts = Array.from(document.head.querySelectorAll('style')).map(
+        styleEl => styleEl.textContent || ''
+      );
+      const getCssByHash = (hash: string) =>
+        styleTexts.filter(text => text.includes(hash)).join('\n');
+
+      const rootCss = getCssByHash(rootHash);
+      // darkAlgorithm + colorPrimary: '#722ed1' 衍生暗黑主色为 #642ab5
+      expect(rootCss).toMatch(/#642ab5/i);
+      expect(rootCss).toMatch(/@keyframes\s+[^{]*ezSearchBarGradient/);
+
+      const activeBarCss = getCssByHash(activeBarHash);
+      expect(activeBarCss).toContain(
+        `:where(.${activeBarHash}).ez-active-filter-bar .ez-active-filter-bar__chip`
+      );
+      expect(activeBarCss).not.toContain(`:where(.${activeBarHash}).ez-active-filter-bar__chip`);
+      expect(window.getComputedStyle(activeBarChip).height).toBe('24px');
+
+      const popoverCss = getCssByHash(popoverHash);
+      expect(popoverCss).toContain(
+        `:where(.${popoverHash}).ez-filter-popover .ez-filter-popover__body`
+      );
+      expect(popoverCss).not.toContain(`:where(.${popoverHash}).ez-filter-popover__body`);
+      expect(window.getComputedStyle(popoverDialog).backgroundColor).toBe('rgb(31, 31, 31)');
+      expect(window.getComputedStyle(popoverBody).overflowY).toBe('auto');
+
+      const drawerCss = getCssByHash(drawerHash);
+      expect(drawerCss).toContain(
+        `:where(.${drawerHash}).ez-mobile-filter-drawer .ez-mobile-filter-drawer__sheet`
+      );
+      expect(drawerCss).not.toContain(`:where(.${drawerHash}).ez-mobile-filter-drawer__sheet`);
+      expect(window.getComputedStyle(drawerSheet).backgroundColor).toBe('rgb(31, 31, 31)');
+    });
+
+    it('supports custom antd prefixCls in dropdown containment and Escape handling', async () => {
+      const user = userEvent.setup();
+      const { container } = renderSearchBar(
+        <AntdConfigProvider prefixCls='ez'>
+          <SearchBar modelName='user' showAddMenu>
+            <SearchBar.Item label='用户名' name='username'>
+              <Input />
+            </SearchBar.Item>
+            <SearchBar.Item label='角色编码' name='roleCode'>
+              <Input />
+            </SearchBar.Item>
+            <SearchBar.Item label='状态' name='status'>
+              <Select
+                options={[
+                  { label: '启用', value: 'enabled' },
+                  { label: '禁用', value: 'disabled' },
+                ]}
+              />
+            </SearchBar.Item>
+          </SearchBar>
+        </AntdConfigProvider>,
+        { width: 720, modelName: 'user' }
+      );
+
+      const popoverDialog = document.body.querySelector('.ez-filter-popover') as HTMLElement;
+      const popoverBody = document.body.querySelector('.ez-filter-popover__body') as HTMLElement;
+      await waitFor(() => {
+        expect(within(popoverBody).getByRole('combobox', { hidden: true })).toBeInTheDocument();
+      });
+
+      const filterBtn = container.querySelector('.ez-search-bar__filter-btn') as HTMLButtonElement;
+      await user.click(filterBtn);
+      expect(popoverDialog).toHaveAttribute('aria-hidden', 'false');
+
+      await user.click(within(popoverBody).getByRole('combobox'));
+      await waitFor(() => {
+        expect(document.querySelector('.ez-select-dropdown:not(.ez-select-dropdown-hidden)')).toBeInTheDocument();
+      });
+
+      const optionEl = screen.getByText('启用');
+      fireEvent.mouseDown(optionEl);
+      expect(popoverDialog).toHaveAttribute('aria-hidden', 'false');
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(popoverDialog).toHaveAttribute('aria-hidden', 'false');
+    });
+
+    it('renders SearchBarClass directly without requiring injected styleHashId or antPrefixCls', () => {
+      const { container } = render(
+        <SearchBarClass modelName='user'>
+          <SearchBar.Item label='名称' name='name'>
+            <Input />
+          </SearchBar.Item>
+        </SearchBarClass>
+      );
+      expect(container.querySelector('.table_search_bar')).toBeInTheDocument();
+    });
+  });
+
+  describe('扩展操作菜单（extraActions / extraContent）', () => {
+    it('桌面宽屏将 extraContent 与 extraActions 渲染在右侧操作区并响应点击与语义类名', () => {
+      const onPrefix = vi.fn();
+      const onSync = vi.fn();
+      const { container } = renderSearchBar(
+        <SearchBar
+          modelName='user'
+          showAddMenu
+          className='custom-search-bar'
+          style={{ marginBottom: 12 }}
+          extraContent={<span data-testid='host-badge'>Host: 192.168.30.2:5175</span>}
+          extraActions={[
+            {
+              key: 'prefix',
+              label: '服务前缀',
+              tone: 'geekblue',
+              tooltip: '配置服务前缀',
+              onClick: onPrefix,
+            },
+            {
+              key: 'sync',
+              label: '同步服务与路由',
+              tone: 'cyan',
+              onClick: onSync,
+            },
+          ]}
+        >
+          <SearchBar.Item label='名称' name='name'>
+            <Input />
+          </SearchBar.Item>
+        </SearchBar>,
+        { width: 1280 }
+      );
+
+      const root = container.querySelector('.table_search_bar') as HTMLElement;
+      expect(root).toHaveClass('custom-search-bar');
+      expect(root.style.marginBottom).toBe('12px');
+
+      const rightArea = container.querySelector('.ez-search-bar__right') as HTMLElement;
+      expect(within(rightArea).getByTestId('host-badge')).toBeInTheDocument();
+      expect(rightArea.querySelector('.ez-search-bar__divider')).toBeInTheDocument();
+      expect(container.querySelector('.ez-search-bar__extra-row')).not.toBeInTheDocument();
+
+      const prefixBtn = within(rightArea).getByRole('button', { name: '服务前缀' });
+      const syncBtn = within(rightArea).getByRole('button', { name: '同步服务与路由' });
+      expect(prefixBtn).toHaveClass('ez-search-bar__btn-extra--geekblue');
+      expect(syncBtn).toHaveClass('ez-search-bar__btn-extra--cyan');
+
+      fireEvent.click(prefixBtn);
+      fireEvent.click(syncBtn);
+      expect(onPrefix).toHaveBeenCalledTimes(1);
+      expect(onSync).toHaveBeenCalledTimes(1);
+    });
+
+    it('移动端（< 600px）自动落至同卡第二行，超 2 项时启用两列网格', () => {
+      const { container } = renderSearchBar(
+        <SearchBar
+          modelName='user'
+          showAddMenu
+          extraActions={[
+            { key: 'a', label: '服务前缀', tone: 'geekblue' },
+            { key: 'b', label: '同步服务与路由', tone: 'cyan' },
+            { key: 'c', label: '导出配置', tone: 'default' },
+          ]}
+        >
+          <SearchBar.Item label='名称' name='name'>
+            <Input />
+          </SearchBar.Item>
+        </SearchBar>,
+        { width: 390 }
+      );
+
+      const extraRow = container.querySelector('.ez-search-bar__extra-row--narrow') as HTMLElement;
+      expect(extraRow).toBeInTheDocument();
+      expect(extraRow.querySelector('.ez-search-bar__extra-actions--grid')).toBeInTheDocument();
+      expect(within(extraRow).getByRole('button', { name: '服务前缀' })).toBeInTheDocument();
+      expect(within(extraRow).getByRole('button', { name: '同步服务与路由' })).toBeInTheDocument();
+      expect(within(extraRow).getByRole('button', { name: '导出配置' })).toBeInTheDocument();
+      expect(container.querySelector('.ez-search-bar__right .ez-search-bar__divider')).not.toBeInTheDocument();
+    });
+
+    it('中窄桌面空间不足时自动折行至同卡第二行避免挤压搜索区', () => {
+      const { container } = renderSearchBar(
+        <SearchBar
+          modelName='user'
+          showAddMenu
+          extraContent={<span>Host: 192.168.30.2:5175</span>}
+          extraActions={[
+            { key: 'sync', label: '同步服务与路由', tone: 'cyan' },
+          ]}
+        >
+          <SearchBar.Item label='服务名称' name='serviceName'>
+            <Input />
+          </SearchBar.Item>
+          <SearchBar.Item label='匹配 Host' name='hostPattern'>
+            <Input />
+          </SearchBar.Item>
+        </SearchBar>,
+        { width: 640 }
+      );
+
+      const extraRow = container.querySelector('.ez-search-bar__extra-row') as HTMLElement;
+      expect(extraRow).toBeInTheDocument();
+      expect(extraRow).not.toHaveClass('ez-search-bar__extra-row--narrow');
+      expect(within(extraRow).getByRole('button', { name: '同步服务与路由' })).toBeInTheDocument();
+    });
+
+    it('按 featurePointCode 与 hidden 自动过滤未授权项，全部隐藏时不残留分隔线与扩展行', () => {
+      const { store } = createTestStore({}, 'user');
+      setViewportWidth(1280);
+
+      const { container } = render(
+        <Provider store={store}>
+          <ConfigContext.Provider
+            value={{
+              ...mockConfig,
+              isAuthenticated: () => true,
+              hasPermission: (permission) =>
+                Array.isArray(permission)
+                  ? permission.includes('perm:allowed')
+                  : permission === 'perm:allowed',
+              getFeaturePointPermissions: () => ({
+                'btn:allowed': { requiresAuthentication: true, permissionIds: 'perm:allowed' },
+                'btn:denied': { requiresAuthentication: true, permissionIds: 'perm:denied' },
+              }),
+            }}
+          >
+            <SearchBar
+              modelName='user'
+              showAddMenu
+              extraActions={[
+                { key: 'denied', label: '无权按钮', featurePointCode: 'btn:denied' },
+                { key: 'hidden', label: '隐藏按钮', hidden: true },
+              ]}
+            >
+              <SearchBar.Item label='名称' name='name'>
+                <Input />
+              </SearchBar.Item>
+            </SearchBar>
+          </ConfigContext.Provider>
+        </Provider>
+      );
+
+      expect(screen.queryByRole('button', { name: '无权按钮' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '隐藏按钮' })).not.toBeInTheDocument();
+      expect(container.querySelector('.ez-search-bar__divider')).not.toBeInTheDocument();
+      expect(container.querySelector('.ez-search-bar__extra-row')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Desktop narrow container & mobileMode override', () => {
+    function mockSearchBarContainerWidth(width: number) {
+      const original = HTMLElement.prototype.getBoundingClientRect;
+      return vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          if (this.classList?.contains('table_search_bar')) {
+            return {
+              x: 0,
+              y: 0,
+              width,
+              height: 52,
+              top: 0,
+              right: width,
+              bottom: 52,
+              left: 0,
+              toJSON: () => ({}),
+            } as DOMRect;
+          }
+          return original.call(this);
+        });
+    }
+
+    it('stays in desktop mode with FilterPopoverPanel when containerWidth < 600 inside a desktop viewport', async () => {
+      const user = userEvent.setup();
+      const rectSpy = mockSearchBarContainerWidth(434);
+
+      try {
+        const { container, dispatchedActions } = renderSearchBar(
+          <SearchBar modelName='route' showAddMenu addMenuName='新增路由'>
+            <SearchBar.Item label='路由类型' name='type'>
+              <Select
+                options={[
+                  { label: '前端路由', value: 'FRONTEND' },
+                  { label: '后端路由', value: 'BACKEND' },
+                ]}
+              />
+            </SearchBar.Item>
+            <SearchBar.Item label='路由路径' name='path'>
+              <Input placeholder='请输入路由路径' />
+            </SearchBar.Item>
+            <SearchBar.Item label='路由名称' name='name'>
+              <Input placeholder='请输入路由名称' />
+            </SearchBar.Item>
+          </SearchBar>,
+          { width: 1440, modelName: 'route' }
+        );
+
+        const popoverDialog = document.body.querySelector('.ez-filter-popover') as HTMLElement;
+        const popoverBody = document.body.querySelector('.ez-filter-popover__body') as HTMLElement;
+        const mobileDrawer = document.body.querySelector('.ez-mobile-filter-drawer') as HTMLElement;
+        const mobileDrawerBody = mobileDrawer.querySelector(
+          '.ez-mobile-filter-drawer__body'
+        ) as HTMLElement;
+
+        await waitFor(() => {
+          expect(within(popoverBody).getByText('路由类型')).toBeInTheDocument();
+          expect(within(popoverBody).getByText('路由路径')).toBeInTheDocument();
+          expect(within(popoverBody).getByText('路由名称')).toBeInTheDocument();
+        });
+
+        expect(container.querySelector('.ez-search-bar__main-row')).not.toHaveClass(
+          'ez-search-bar__main-row--narrow'
+        );
+        expect(container.querySelector('.ez-search-bar__quick-search')).not.toBeInTheDocument();
+        expect(container.querySelector('.ez-search-bar__btn-search')).toBeInTheDocument();
+        expect(container.querySelector('.ez-search-bar__btn-reset')).toBeInTheDocument();
+        expect(mobileDrawerBody.children).toHaveLength(0);
+
+        const addBtn = container.querySelector('.ez-search-bar__btn-add') as HTMLElement;
+        expect(addBtn).not.toHaveClass('ez-search-bar__btn-icon-only');
+        expect(addBtn).toHaveTextContent('新增路由');
+
+        const filterBtn = container.querySelector('.ez-search-bar__filter-btn') as HTMLButtonElement;
+        await user.click(filterBtn);
+        expect(popoverDialog).toHaveAttribute('aria-hidden', 'false');
+        expect(mobileDrawer).toHaveAttribute('aria-hidden', 'true');
+
+        await user.click(within(popoverBody).getByRole('combobox'));
+        await waitFor(() => {
+          expect(screen.getByText('前端路由')).toBeInTheDocument();
+        });
+        await user.click(screen.getByText('前端路由'));
+        await user.click(within(popoverDialog).getByRole('button', { name: '应用筛选' }));
+
+        await waitFor(() => {
+          expect(dispatchedActions).toHaveLength(1);
+        });
+        expect(dispatchedActions[0].payload).toMatchObject({
+          currentPage: 1,
+          type: 'FRONTEND',
+        });
+        expect(screen.getByText('路由类型：前端路由')).toBeInTheDocument();
+      } finally {
+        rectSpy.mockRestore();
+      }
+    });
+
+    it('does not collapse add button to icon-only on desktop even when containerWidth < 420', async () => {
+      const rectSpy = mockSearchBarContainerWidth(374);
+
+      try {
+        const { container } = renderSearchBar(
+          <SearchBar modelName='route' showAddMenu addMenuName='新增路由'>
+            <SearchBar.Item label='路由名称' name='name'>
+              <Input />
+            </SearchBar.Item>
+            <SearchBar.Item label='路由路径' name='path'>
+              <Input />
+            </SearchBar.Item>
+          </SearchBar>,
+          { width: 1440, modelName: 'route' }
+        );
+
+        await waitFor(() => {
+          const addBtn = container.querySelector('.ez-search-bar__btn-add') as HTMLElement;
+          expect(addBtn).toBeInTheDocument();
+          expect(addBtn).not.toHaveClass('ez-search-bar__btn-icon-only');
+          expect(addBtn).toHaveTextContent('新增路由');
+        });
+      } finally {
+        rectSpy.mockRestore();
+      }
+    });
+
+    it('switches between desktop popover and mobile drawer when viewport crosses 600px and closes open overlay', async () => {
+      const user = userEvent.setup();
+      const rectSpy = mockSearchBarContainerWidth(434);
+
+      try {
+        const { container } = renderSearchBar(
+          <SearchBar modelName='route' showAddMenu addMenuName='新增路由'>
+            <SearchBar.Item label='路由路径' name='path'>
+              <Input />
+            </SearchBar.Item>
+            <SearchBar.Item label='路由名称' name='name'>
+              <Input />
+            </SearchBar.Item>
+          </SearchBar>,
+          { width: 1440, modelName: 'route' }
+        );
+
+        const popoverDialog = document.body.querySelector('.ez-filter-popover') as HTMLElement;
+        const mobileDrawer = document.body.querySelector('.ez-mobile-filter-drawer') as HTMLElement;
+
+        await waitFor(() => {
+          expect(container.querySelector('.ez-search-bar__filter-btn')).toBeInTheDocument();
+        });
+
+        await user.click(container.querySelector('.ez-search-bar__filter-btn') as HTMLButtonElement);
+        expect(popoverDialog).toHaveAttribute('aria-hidden', 'false');
+
+        // Shrink viewport to mobile (< 600px)
+        setViewportWidth(390);
+        fireEvent(window, new Event('resize'));
+
+        await waitFor(() => {
+          expect(container.querySelector('.ez-search-bar__main-row')).toHaveClass(
+            'ez-search-bar__main-row--narrow'
+          );
+          expect(popoverDialog).toHaveAttribute('aria-hidden', 'true');
+        });
+
+        await user.click(container.querySelector('.ez-search-bar__filter-btn') as HTMLButtonElement);
+        expect(mobileDrawer).toHaveAttribute('aria-hidden', 'false');
+
+        // Expand viewport back to desktop (>= 600px)
+        setViewportWidth(1440);
+        fireEvent(window, new Event('resize'));
+
+        await waitFor(() => {
+          expect(container.querySelector('.ez-search-bar__main-row')).not.toHaveClass(
+            'ez-search-bar__main-row--narrow'
+          );
+          expect(mobileDrawer).toHaveAttribute('aria-hidden', 'true');
+        });
+      } finally {
+        rectSpy.mockRestore();
+      }
+    });
+
+    it('respects explicit mobileMode="mobile" and mobileMode="desktop" overrides', async () => {
+      const user = userEvent.setup();
+      const { store } = createTestStore({}, 'route');
+      setViewportWidth(1280);
+
+      const { container, rerender } = render(
+        <Provider store={store}>
+          <ConfigContext.Provider value={mockConfig as any}>
+            <SearchBar modelName='route' mobileMode='mobile'>
+              <SearchBar.Item label='路由路径' name='path'>
+                <Input />
+              </SearchBar.Item>
+              <SearchBar.Item label='路由名称' name='name'>
+                <Input />
+              </SearchBar.Item>
+            </SearchBar>
+          </ConfigContext.Provider>
+        </Provider>
+      );
+
+      const mobileDrawer = document.body.querySelector('.ez-mobile-filter-drawer') as HTMLElement;
+      const popoverDialog = document.body.querySelector('.ez-filter-popover') as HTMLElement;
+
+      await waitFor(() => {
+        expect(container.querySelector('.ez-search-bar__main-row')).toHaveClass(
+          'ez-search-bar__main-row--narrow'
+        );
+      });
+
+      await user.click(container.querySelector('.ez-search-bar__filter-btn') as HTMLButtonElement);
+      expect(mobileDrawer).toHaveAttribute('aria-hidden', 'false');
+
+      // Switch to mobileMode="desktop" even when viewport is 390px
+      setViewportWidth(390);
+      fireEvent(window, new Event('resize'));
+      rerender(
+        <Provider store={store}>
+          <ConfigContext.Provider value={mockConfig as any}>
+            <SearchBar modelName='route' mobileMode='desktop'>
+              <SearchBar.Item label='路由路径' name='path'>
+                <Input />
+              </SearchBar.Item>
+              <SearchBar.Item label='路由名称' name='name'>
+                <Input />
+              </SearchBar.Item>
+            </SearchBar>
+          </ConfigContext.Provider>
+        </Provider>
+      );
+
+      await waitFor(() => {
+        expect(container.querySelector('.ez-search-bar__main-row')).not.toHaveClass(
+          'ez-search-bar__main-row--narrow'
+        );
+        expect(mobileDrawer).toHaveAttribute('aria-hidden', 'true');
+        expect(popoverDialog).toHaveAttribute('aria-hidden', 'true');
+      });
+
+      await user.click(container.querySelector('.ez-search-bar__filter-btn') as HTMLButtonElement);
+      expect(popoverDialog).toHaveAttribute('aria-hidden', 'false');
+      expect(mobileDrawer).toHaveAttribute('aria-hidden', 'true');
     });
   });
 });

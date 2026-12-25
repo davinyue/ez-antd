@@ -1,7 +1,8 @@
 import { Drawer, type DrawerProps, Button } from 'antd';
 import { RollbackOutlined } from '@ant-design/icons';
 import React from 'react';
-import './index.less';
+import { joinClassNames } from '../theme';
+import { useDrawerStyle } from './Drawer.styles';
 
 type DrawerMaskConfig = {
   enabled?: boolean;
@@ -80,28 +81,17 @@ export interface DrawerClassProps extends Omit<DrawerProps, 'width' | 'height' |
   footer?: React.ReactNode;
 }
 
+/** 内部抽屉组件属性（含主题作用域类名） */
+interface DrawerInnerProps extends DrawerClassProps {
+  /** 主题样式作用域类名 */
+  styleHashId?: string;
+}
+
 /**
- * 抽屉组件
+ * 抽屉组件内部实现
  * 基于 Ant Design Drawer 封装，自定义关闭按钮样式
- *
- * @example
- * <Drawer
- *   open={visible}
- *   title="详情"
- *   onClose={handleClose}
- *   width="80%"
- *   styles={{
- *     body: {
- *       paddingBottom: 80,
- *       height: 'calc(100vh - 55px)',
- *       overflow: 'auto'
- *     }
- *   }}
- * >
- *   <YourContent />
- * </Drawer>
  */
-class DrawerClass extends React.Component<DrawerClassProps> {
+class DrawerClass extends React.Component<DrawerInnerProps> {
   static defaultProps = {
     closeTxt: '关闭',
     showCloseButton: true,
@@ -147,8 +137,10 @@ class DrawerClass extends React.Component<DrawerClassProps> {
       styles,
       footer,
       className,
+      rootClassName,
+      styleHashId,
     } = this.props;
-    const restProps: Partial<DrawerClassProps> = { ...this.props };
+    const restProps: Partial<DrawerInnerProps> = { ...this.props };
     delete restProps.closeTxt;
     delete restProps.showCloseButton;
     delete restProps.title;
@@ -160,6 +152,8 @@ class DrawerClass extends React.Component<DrawerClassProps> {
     delete restProps.mask;
     delete restProps.maskClosable;
     delete restProps.className;
+    delete restProps.rootClassName;
+    delete restProps.styleHashId;
 
     const hasFooter = footer !== undefined && footer !== null;
     const shouldShowCloseButton = showCloseButton !== false;
@@ -189,10 +183,12 @@ class DrawerClass extends React.Component<DrawerClassProps> {
     };
 
     const mergedClassName = ['drawer_box', className].filter(Boolean).join(' ');
+    const mergedRootClassName = joinClassNames(styleHashId, rootClassName) || undefined;
 
     return (
       <Drawer
         {...restProps}
+        rootClassName={mergedRootClassName}
         className={mergedClassName}
         size={this.getDrawerSize()}
         mask={this.getDrawerMask()}
@@ -225,4 +221,35 @@ class DrawerClass extends React.Component<DrawerClassProps> {
   }
 }
 
-export default DrawerClass;
+/**
+ * 抽屉组件
+ * 基于 Ant Design Drawer 封装，自定义关闭按钮样式并接入主题作用域
+ *
+ * @example
+ * <Drawer
+ *   open={visible}
+ *   title="详情"
+ *   onClose={handleClose}
+ *   width="80%"
+ *   styles={{
+ *     body: {
+ *       paddingBottom: 80,
+ *       height: 'calc(100vh - 55px)',
+ *       overflow: 'auto'
+ *     }
+ *   }}
+ * >
+ *   <YourContent />
+ * </Drawer>
+ *
+ * @param props 抽屉组件属性
+ * @returns 抽屉组件
+ */
+const DrawerWithStyle = React.forwardRef<DrawerClass, DrawerClassProps>((props, ref) => {
+  const { hashId } = useDrawerStyle();
+  return <DrawerClass ref={ref} {...props} styleHashId={hashId} />;
+});
+
+DrawerWithStyle.displayName = 'Drawer';
+
+export default DrawerWithStyle;

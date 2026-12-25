@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import { Button } from 'antd';
 import { CloseOutlined } from '@ant-design/icons';
-import './FilterPopoverPanel.less';
+import { useFilterPopoverPanelStyle } from './FilterPopoverPanel.styles';
 
 /** 桌面/中屏更多筛选浮层面板属性 */
 export interface FilterPopoverPanelProps {
@@ -47,11 +47,12 @@ function FilterPopoverPanel(props: FilterPopoverPanelProps) {
     onReset,
     onApply,
   } = props;
+  const { hashId, cx } = useFilterPopoverPanelStyle();
 
   const content = (
     <div
       ref={panelRef}
-      className={`ez-filter-popover${open ? ' ez-filter-popover--open' : ''}`}
+      className={cx('ez-filter-popover', open && 'ez-filter-popover--open', hashId)}
       style={{ top: `${topOffset}px`, left: `${leftOffset}px` }}
       role='dialog'
       aria-label='更多筛选条件'

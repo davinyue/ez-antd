@@ -77,7 +77,7 @@ export const INITIAL_AUTH_STATE = DEFAULT_AUTH_STATE;
 
 /**
  * 示例应用全局演示状态提供者
- * 负责同步权限模拟状态到 ez-react-antd ConfigProvider，并管理 AdminLayout 演示配置
+ * 负责同步权限模拟状态到 ez-react-antd ConfigProvider，并管理 AppLayout 演示配置
  */
 export const ExampleDemoProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const updateConfig = useUpdateConfig();

@@ -1,7 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import {
+  buildFeaturePointDataAttrs,
+  useFeaturePointInspect,
+} from '../../FeaturePointInspect';
 import type { ResolvedTableAction } from '../actionUtils';
-import './MobileActionSheet.less';
+import { useMobileActionSheetStyle } from './MobileActionSheet.styles';
 
 const useIsomorphicLayoutEffect =
   typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -39,6 +43,8 @@ const MobileActionSheet: React.FC<MobileActionSheetProps> = ({
   onClose,
   onSelectAction
 }) => {
+  const { hashId, cx } = useMobileActionSheetStyle();
+  const inspect = useFeaturePointInspect();
   const panelRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
 
@@ -121,7 +127,7 @@ const MobileActionSheet: React.FC<MobileActionSheetProps> = ({
 
   return createPortal(
     <div
-      className={`table-actions-sheet${className ? ` ${className}` : ''}`}
+      className={cx('table-actions-sheet', className, hashId)}
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -146,26 +152,38 @@ const MobileActionSheet: React.FC<MobileActionSheetProps> = ({
         <div className="table-actions-sheet__body">
           {normalActions.length > 0 && (
             <div className="table-actions-sheet__group">
-              {normalActions.map((action) => (
-                <button
-                  key={action.key}
-                  type="button"
-                  disabled={action.disabled}
-                  className={`table-actions-sheet__item${action.disabled ? ' table-actions-sheet__item--disabled' : ''}`}
-                  onClick={() => handleActionClick(action)}
-                >
-                  <span
-                    className={`table-actions-sheet__item-icon${action.className ? ` ${action.className}` : ''}`}
-                    aria-hidden="true"
+              {normalActions.map((action) => {
+                const fpDataAttrs = action.featurePointCode
+                  ? buildFeaturePointDataAttrs({
+                      code: action.featurePointCode,
+                      inspectActive: inspect.active,
+                      selectedCode: inspect.selectedCode,
+                      visualState: action.inspectState,
+                      componentHint: 'TableActions.mobile',
+                    })
+                  : undefined;
+                return (
+                  <button
+                    key={action.key}
+                    type="button"
+                    disabled={action.disabled}
+                    {...fpDataAttrs}
+                    className={`table-actions-sheet__item${action.disabled ? ' table-actions-sheet__item--disabled' : ''}`}
+                    onClick={() => handleActionClick(action)}
                   >
-                    {action.icon}
-                  </span>
-                  <span className="table-actions-sheet__item-label">{action.label}</span>
-                  <span className="table-actions-sheet__item-arrow" aria-hidden="true">
-                    ›
-                  </span>
-                </button>
-              ))}
+                    <span
+                      className={`table-actions-sheet__item-icon${action.className ? ` ${action.className}` : ''}`}
+                      aria-hidden="true"
+                    >
+                      {action.icon}
+                    </span>
+                    <span className="table-actions-sheet__item-label">{action.label}</span>
+                    <span className="table-actions-sheet__item-arrow" aria-hidden="true">
+                      ›
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -175,24 +193,36 @@ const MobileActionSheet: React.FC<MobileActionSheetProps> = ({
 
           {dangerActions.length > 0 && (
             <div className="table-actions-sheet__group table-actions-sheet__group--danger">
-              {dangerActions.map((action) => (
-                <button
-                  key={action.key}
-                  type="button"
-                  disabled={action.disabled}
-                  className={`table-actions-sheet__item table-actions-sheet__item--danger${action.disabled ? ' table-actions-sheet__item--disabled' : ''}`}
-                  onClick={() => handleActionClick(action)}
-                >
-                  <span
-                    className={`table-actions-sheet__item-icon table-actions-sheet__item-icon--danger${action.className ? ` ${action.className}` : ''}`}
-                    aria-hidden="true"
+              {dangerActions.map((action) => {
+                const fpDataAttrs = action.featurePointCode
+                  ? buildFeaturePointDataAttrs({
+                      code: action.featurePointCode,
+                      inspectActive: inspect.active,
+                      selectedCode: inspect.selectedCode,
+                      visualState: action.inspectState,
+                      componentHint: 'TableActions.mobile',
+                    })
+                  : undefined;
+                return (
+                  <button
+                    key={action.key}
+                    type="button"
+                    disabled={action.disabled}
+                    {...fpDataAttrs}
+                    className={`table-actions-sheet__item table-actions-sheet__item--danger${action.disabled ? ' table-actions-sheet__item--disabled' : ''}`}
+                    onClick={() => handleActionClick(action)}
                   >
-                    {action.icon}
-                  </span>
-                  <span className="table-actions-sheet__item-label">{action.label}</span>
-                  <span className="table-actions-sheet__item-hint">危险操作</span>
-                </button>
-              ))}
+                    <span
+                      className={`table-actions-sheet__item-icon table-actions-sheet__item-icon--danger${action.className ? ` ${action.className}` : ''}`}
+                      aria-hidden="true"
+                    >
+                      {action.icon}
+                    </span>
+                    <span className="table-actions-sheet__item-label">{action.label}</span>
+                    <span className="table-actions-sheet__item-hint">危险操作</span>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

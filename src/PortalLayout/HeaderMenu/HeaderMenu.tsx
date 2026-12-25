@@ -6,7 +6,7 @@ import { useResponsive } from '../../Grid';
 import defaultUserAvatar from '../../assets/default_user_avatar.svg';
 import { PORTAL_LAYOUT_CONSTANTS } from '../constants';
 import type { PortalHeaderMenuProps, PortalHeaderUserMenuItem } from '../types';
-import './HeaderMenu.less';
+import { useHeaderMenuStyle } from './HeaderMenu.styles';
 
 /**
  * 解析用户头像地址
@@ -41,6 +41,7 @@ const HeaderMenu: React.FC<PortalHeaderMenuProps> = ({
   headerExtra,
 }) => {
   const { isMobile } = useResponsive();
+  const { hashId, cx } = useHeaderMenuStyle();
 
   const handleMenuClick: MenuProps['onClick'] = (info) => {
     if (info.key === 'logout') {
@@ -80,7 +81,7 @@ const HeaderMenu: React.FC<PortalHeaderMenuProps> = ({
   const hasDropdownItems = Boolean(menuItems && menuItems.length > 0);
 
   return (
-    <div className="portal_header_menu_box">
+    <div className={cx(hashId, 'portal_header_menu_box')}>
       {headerExtra !== undefined && headerExtra !== null && (
         <div className="portal_header_menu_extra">{headerExtra}</div>
       )}
@@ -92,7 +93,9 @@ const HeaderMenu: React.FC<PortalHeaderMenuProps> = ({
           <Dropdown
             menu={{ items: menuItems, onClick: handleMenuClick }}
             placement="bottomLeft"
-            classNames={isMobile ? { root: 'portal_header_menu_dropdown_xs' } : undefined}
+            classNames={
+              isMobile ? { root: cx(hashId, 'portal_header_menu_dropdown_xs') } : undefined
+            }
           >
             <Avatar src={avatarSrc} />
           </Dropdown>

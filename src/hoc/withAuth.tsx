@@ -1,12 +1,15 @@
 import React from 'react';
 import {
   Navigate,
-  useLocation
+  useLocation,
 } from 'react-router';
-import { useConfig } from '../ConfigProvider';
+import { evaluateAccess, useConfig } from '../ConfigProvider';
+import { getConfigInspectHook } from '../ConfigProvider/inspectHook';
 
 /**
  * withAuth HOC 新增的属性
+ *
+ * @deprecated 请改用 withRouteAuth 基于路由配置进行鉴权
  */
 export interface WithAuthProps {
   /** 权限码，支持单个或多个（满足任一即可） */
@@ -19,53 +22,42 @@ export interface WithAuthProps {
  * withAuth HOC
  * 为组件添加鉴权功能，自动检查用户登录状态、权限和角色
  *
+ * @deprecated 请改用 withRouteAuth 基于路由配置进行鉴权
  * @param SourceComponent - 要包装的组件
  * @returns 包装后的组件，会新增 permission 和 role 两个可选属性
- *
- * @example
- * ```tsx
- * const AdminPage = withAuth(AdminPageComponent);
- *
- * // 使用时会有 permission 和 role 的类型提示
- * <AdminPage permission="admin.view" role="admin" />
- * ```
  */
 export default function withAuth<P extends object = object>(
-  SourceComponent: React.ComponentType<P> | React.LazyExoticComponent<React.ComponentType<P>>
+  SourceComponent: React.ComponentType<P> | React.LazyExoticComponent<React.ComponentType<P>>,
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- 保留旧版 WithAuthProps 兼容签名
 ): React.ComponentType<P & WithAuthProps> {
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- 保留旧版 WithAuthProps 兼容组件类型
   return function WithAuthComponent(props: P & WithAuthProps) {
     const location = useLocation();
     const config = useConfig();
+    const routeAuthConfig = getConfigInspectHook(config)?.rawConfig || config;
 
-    // 构建重定向 URL
-    let reqUrl = location.pathname + location.search;
-    reqUrl = encodeURIComponent(reqUrl);
+    const evaluation = evaluateAccess(
+      {
+        type: 'auth',
+        permission: props.permission,
+        role: props.role,
+        requireAuth: true,
+      },
+      routeAuthConfig,
+    );
 
-    // 使用 ConfigProvider 提供的鉴权方法
-    const isAuthenticated = config.isAuthenticated?.() ?? false;
-    const hasPermission = config.hasPermission?.(props.permission) ?? true;
-    const hasRole = config.hasRole?.(props.role) ?? true;
+    const loginPath = routeAuthConfig.loginPath || '/login';
+    const forbiddenPath = routeAuthConfig.forbiddenPath || '/403';
 
-    // 获取配置的路径（使用默认值）
-    const loginPath = config.loginPath || '/login';
-    const forbiddenPath = config.forbiddenPath || '/403';
-
-    // 未登录，重定向到登录页
-    if (!isAuthenticated) {
-      return (
-        <Navigate to={`${loginPath}?req_url=${reqUrl}`} />
-      );
+    if (!evaluation.allowed) {
+      if (evaluation.reason === 'unauthenticated') {
+        const reqUrl = encodeURIComponent(location.pathname + location.search);
+        return <Navigate to={`${loginPath}?req_url=${reqUrl}`} />;
+      }
+      return <Navigate to={forbiddenPath} />;
     }
 
-    // 没有权限或角色，重定向到 403 页面
-    if (!hasPermission || !hasRole) {
-      return (
-        <Navigate to={forbiddenPath} />
-      );
-    }
-
-    // 通过鉴权，渲染原始组件
     const Component = SourceComponent as React.ComponentType<any>;
-    return (<Component {...props} />);
+    return <Component {...props} />;
   };
 }

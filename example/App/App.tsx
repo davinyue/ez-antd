@@ -1,7 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Provider } from 'react-redux';
-import { BrowserRouter, Route, Routes, useNavigate, useSearchParams } from 'react-router';
-import { Alert, Button, ConfigProvider as AntdConfigProvider, Tag, message } from 'antd';
+import { BrowserRouter, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router';
+import {
+  Alert,
+  App as AntdApp,
+  Button,
+  ConfigProvider as AntdConfigProvider,
+  Tag,
+  message,
+} from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import {
   AppstoreOutlined,
@@ -19,12 +26,15 @@ import {
   UserOutlined,
 } from '@ant-design/icons';
 import {
-  AdminLayout,
+  AppLayout,
   ConfigProvider,
   NoFoundPage,
   NotAuthorizedPage,
+  useEzToken,
+  useSyncedLayoutTheme,
   type EzAntdConfig,
   type HeaderUserMenuItem,
+  type LayoutThemeConfig,
   type MenuDef,
 } from 'ez-react-antd';
 import {
@@ -36,7 +46,7 @@ import {
 import { mockRequest, mockResponseIsSuccess, mockUpload } from '../mock/mockRequest';
 import { exampleStore } from '../store';
 import OverviewPage from '../pages/OverviewPage';
-import AdminLayoutPage from '../pages/AdminLayoutPage';
+import AppLayoutPage from '../pages/AppLayoutPage';
 import PortalLayoutPage from '../pages/PortalLayoutPage';
 import PortalPreviewPage from '../pages/PortalPreviewPage';
 import GridPage from '../pages/GridPage';
@@ -101,9 +111,9 @@ const AdminOnlyDemoPage: React.FC = () => {
         type="success"
         showIcon
         title="管理员专属菜单页面"
-        description="该菜单项在 AdminLayout.menus 中配置了 permission: 'admin:panel'。在“权限与配置”或“AdminLayout”页面切换为访客/未登录时，侧边栏与移动端底部导航栏会自动隐藏该菜单。"
+        description="该菜单项在 AppLayout.menus 中配置了 permission: 'admin:panel'。在“权限与配置”或“AppLayout”页面切换为访客/未登录时，侧边栏与移动端底部导航栏会自动隐藏该菜单。"
         action={
-          <Button size="small" onClick={() => navigate('/layout/admin-layout')}>
+          <Button size="small" onClick={() => navigate('/layout/app-layout')}>
             返回布局配置
           </Button>
         }
@@ -114,11 +124,15 @@ const AdminOnlyDemoPage: React.FC = () => {
 
 interface ExampleShellProps {
   isInIframe: boolean;
+  layoutThemeConfig: LayoutThemeConfig;
+  onLayoutThemeConfigChange: (nextConfig: Required<LayoutThemeConfig>) => void;
   onSwitchToPortalShell?: () => void;
 }
 
 const ExampleShell: React.FC<ExampleShellProps> = ({
   isInIframe,
+  layoutThemeConfig,
+  onLayoutThemeConfigChange,
   onSwitchToPortalShell,
 }) => {
   const navigate = useNavigate();
@@ -144,8 +158,8 @@ const ExampleShell: React.FC<ExampleShellProps> = ({
           {
             id: 'layout-admin',
             parentId: 'layout',
-            path: '/layout/admin-layout',
-            title: 'AdminLayout 布局',
+            path: '/layout/app-layout',
+            title: 'AppLayout 应用布局',
             show: true,
           },
           {
@@ -304,7 +318,7 @@ const ExampleShell: React.FC<ExampleShellProps> = ({
 
   const headerExtra = layoutSettings.showHeaderExtra ? (
     <div className="example-app__header-extra">
-      <Tag color="blue">dev:example 实时源码模式</Tag>
+      <Tag color="processing">dev:example 实时源码模式</Tag>
       <Tag color={auth.isAuthenticated ? 'success' : 'error'}>
         {auth.isAuthenticated ? `角色：${auth.roles.join(' / ') || '无'}` : '未登录'}
       </Tag>
@@ -325,9 +339,13 @@ const ExampleShell: React.FC<ExampleShellProps> = ({
   return (
     <>
       {contextHolder}
-      <AdminLayout
+      <AppLayout
         appName={layoutSettings.appName}
         menus={menus}
+        themeConfig={layoutThemeConfig}
+        onThemeConfigChange={onLayoutThemeConfigChange}
+        applyThemeToProvider={false}
+        syncThemeFromParent={false}
         userInfo={{
           userName: layoutSettings.userName,
           avatar: layoutSettings.avatar,
@@ -338,7 +356,7 @@ const ExampleShell: React.FC<ExampleShellProps> = ({
           if (key === 'profile') {
             navigate('/auth/permission');
           } else if (key === 'layout-settings') {
-            navigate('/layout/admin-layout');
+            navigate('/layout/app-layout');
           } else if (key === 'overview') {
             navigate('/');
           } else if (key === 'switch-portal-shell') {
@@ -346,13 +364,14 @@ const ExampleShell: React.FC<ExampleShellProps> = ({
           }
         }}
         onLogout={() => {
-          messageApi.info('触发了 AdminLayout onLogout 回调（示例模式不退出）');
+          messageApi.info('触发了 AppLayout onLogout 回调（示例模式不退出）');
         }}
       >
         <div className="example-app__content">
           <Routes>
             <Route path="/" element={<OverviewPage />} />
-            <Route path="/layout/admin-layout" element={<AdminLayoutPage />} />
+            <Route path="/layout/app-layout" element={<AppLayoutPage />} />
+            <Route path="/layout/admin-layout" element={<AppLayoutPage />} />
             <Route
               path="/layout/portal-layout"
               element={
@@ -376,12 +395,22 @@ const ExampleShell: React.FC<ExampleShellProps> = ({
             <Route path="*" element={<NoFoundPage />} />
           </Routes>
         </div>
-      </AdminLayout>
+      </AppLayout>
     </>
   );
 };
 
-const AppRouter: React.FC = () => {
+interface AppRouterProps {
+  layoutThemeConfig: Required<LayoutThemeConfig>;
+  systemDark: boolean;
+  onLayoutThemeConfigChange: (nextConfig: Required<LayoutThemeConfig>) => void;
+}
+
+const AppRouter: React.FC<AppRouterProps> = ({
+  layoutThemeConfig,
+  systemDark,
+  onLayoutThemeConfigChange,
+}) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [shellMode, setShellMode] = useState<ExampleShellMode>(() => resolveInitialShellMode());
@@ -415,20 +444,40 @@ const AppRouter: React.FC = () => {
     [navigate]
   );
 
+  const isStandalonePreviewSandbox =
+    searchParams.get('embed') === '1' || searchParams.has('theme');
+
   return (
     <Routes>
-      <Route path="/portal-preview" element={<PortalPreviewPage mode="preview" />} />
+      <Route
+        path="/portal-preview"
+        element={
+          <PortalPreviewPage
+            mode="preview"
+            systemDark={systemDark}
+            portalThemeConfig={isStandalonePreviewSandbox ? undefined : layoutThemeConfig}
+            onPortalThemeConfigChange={
+              isStandalonePreviewSandbox ? undefined : onLayoutThemeConfigChange
+            }
+          />
+        }
+      />
       <Route
         path="/*"
         element={
           !isInIframe && effectiveShellMode === 'portal' ? (
             <PortalPreviewPage
               mode="shell"
+              systemDark={systemDark}
+              portalThemeConfig={layoutThemeConfig}
+              onPortalThemeConfigChange={onLayoutThemeConfigChange}
               onSwitchToAdminShell={() => switchShell('admin')}
             />
           ) : (
             <ExampleShell
               isInIframe={isInIframe}
+              layoutThemeConfig={layoutThemeConfig}
+              onLayoutThemeConfigChange={onLayoutThemeConfigChange}
               onSwitchToPortalShell={!isInIframe ? () => switchShell('portal') : undefined}
             />
           )
@@ -439,22 +488,96 @@ const AppRouter: React.FC = () => {
 };
 
 /**
- * 示例应用根组件
+ * 将当前 Ant Design 主题 Token 同步至文档根 CSS 变量，供示例应用业务页面样式实时消费
  */
-const App: React.FC = () => {
+const ExampleThemeCssVars: React.FC = () => {
+  const { token } = useEzToken();
+
+  useEffect(() => {
+    if (typeof document === 'undefined') {
+      return;
+    }
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty('--example-primary', token.colorPrimary);
+    rootStyle.setProperty('--example-primary-hover', token.colorPrimaryHover);
+    rootStyle.setProperty('--example-primary-bg', token.colorPrimaryBg);
+    rootStyle.setProperty('--example-primary-bg-hover', token.colorPrimaryBgHover);
+    rootStyle.setProperty('--example-primary-border', token.colorPrimaryBorder);
+    rootStyle.setProperty('--example-bg-container', token.colorBgContainer);
+    rootStyle.setProperty('--example-bg-subtle', token.colorFillAlter);
+    rootStyle.setProperty('--example-bg-layout', token.colorBgLayout);
+    rootStyle.setProperty('--example-border', token.colorBorder);
+    rootStyle.setProperty('--example-border-secondary', token.colorBorderSecondary);
+    rootStyle.setProperty('--example-text', token.colorText);
+    rootStyle.setProperty('--example-text-secondary', token.colorTextSecondary);
+    rootStyle.setProperty('--example-text-tertiary', token.colorTextTertiary);
+    rootStyle.setProperty('--example-error-bg', token.colorErrorBg);
+    rootStyle.setProperty('--example-error-border', token.colorErrorBorder);
+  }, [token]);
+
+  return null;
+};
+
+/**
+ * 示例应用主题根容器（置于 BrowserRouter 内，在 /portal-preview 沙箱模式下彻底隔离宿主同步主题）
+ */
+const ExampleAppRoot: React.FC = () => {
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+
+  const isStandalonePreviewSandbox =
+    location.pathname === '/portal-preview'
+    && (searchParams.get('embed') === '1' || searchParams.has('theme'));
+
+  const sandboxQueryTheme = searchParams.get('theme');
+  const sandboxFallbackConfig = useMemo<LayoutThemeConfig | undefined>(
+    () =>
+      isStandalonePreviewSandbox
+        ? { mode: sandboxQueryTheme === 'dark' ? 'dark' : 'light' }
+        : undefined,
+    [isStandalonePreviewSandbox, sandboxQueryTheme]
+  );
+
+  const { themeConfig, systemDark, antdThemeConfig, updateSyncedTheme } = useSyncedLayoutTheme({
+    enabled: !isStandalonePreviewSandbox,
+    syncBodyBackground: !isStandalonePreviewSandbox,
+    fallbackConfig: sandboxFallbackConfig,
+  });
+
+  const handleLayoutThemeConfigChange = useCallback(
+    (nextConfig: Required<LayoutThemeConfig>) => {
+      updateSyncedTheme(nextConfig);
+    },
+    [updateSyncedTheme]
+  );
+
   return (
-    <Provider store={exampleStore}>
-      <AntdConfigProvider locale={zhCN}>
+    <AntdConfigProvider locale={zhCN} theme={antdThemeConfig}>
+      <AntdApp>
+        <ExampleThemeCssVars />
         <ConfigProvider value={INITIAL_EZ_CONFIG}>
           <ExampleDemoProvider>
-            <BrowserRouter>
-              <AppRouter />
-            </BrowserRouter>
+            <AppRouter
+              layoutThemeConfig={themeConfig}
+              systemDark={systemDark}
+              onLayoutThemeConfigChange={handleLayoutThemeConfigChange}
+            />
           </ExampleDemoProvider>
         </ConfigProvider>
-      </AntdConfigProvider>
-    </Provider>
+      </AntdApp>
+    </AntdConfigProvider>
   );
 };
+
+/**
+ * 示例应用根组件（示范方案 B 根级接入 useSyncedLayoutTheme 与 PortalLayout / AppLayout 双向同域同步）
+ */
+const App: React.FC = () => (
+  <Provider store={exampleStore}>
+    <BrowserRouter>
+      <ExampleAppRoot />
+    </BrowserRouter>
+  </Provider>
+);
 
 export default App;

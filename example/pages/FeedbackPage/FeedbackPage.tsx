@@ -106,12 +106,18 @@ const FeedbackPage: React.FC = () => {
           >
             <Loading loading={loading}>
               <div className="feedback-page__loading-box">
-                <Descriptions title="订单摘要" size="small" column={2} bordered>
-                  <Descriptions.Item label="订单号">ORD-20261130-8891</Descriptions.Item>
-                  <Descriptions.Item label="客户">星云科技集团</Descriptions.Item>
-                  <Descriptions.Item label="状态">待审核</Descriptions.Item>
-                  <Descriptions.Item label="金额">¥ 12,800.00</Descriptions.Item>
-                </Descriptions>
+                <Descriptions
+                  title="订单摘要"
+                  size="small"
+                  column={2}
+                  bordered
+                  items={[
+                    { key: 'orderNo', label: '订单号', children: 'ORD-20261130-8891' },
+                    { key: 'customer', label: '客户', children: '星云科技集团' },
+                    { key: 'status', label: '状态', children: '待审核' },
+                    { key: 'amount', label: '金额', children: '¥ 12,800.00' },
+                  ]}
+                />
               </div>
             </Loading>
           </DemoSection>

@@ -8,13 +8,24 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Layout, Select, Switch, Tabs, Tooltip, message } from 'antd';
+import { Layout, Select, Tabs, Tooltip } from 'antd';
 import type { SelectProps } from 'antd';
-import { BulbOutlined, MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons';
+import { MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons';
 import defaultAppIcon from '../assets/app_icon.png';
 import { useConfig } from '../ConfigProvider';
 import { useResponsive } from '../Grid';
-import { PORTAL_LAYOUT_CONSTANTS, PORTAL_THEME } from './constants';
+import { useEzAppFeedback } from '../theme';
+import ThemeSwitcher, {
+  EZ_THEME_SYNC_STORAGE_KEY,
+  useLayoutTheme,
+  useLayoutThemeBroadcaster,
+} from '../ThemeSwitcher';
+import {
+  DEFAULT_PORTAL_BORDER_RADIUS_OPTIONS,
+  DEFAULT_PORTAL_THEME_COLORS,
+  PORTAL_LAYOUT_CONSTANTS,
+  PORTAL_THEME,
+} from './constants';
 import HeaderMenu from './HeaderMenu';
 import IframeContainer from './IframeContainer';
 import SiderMenu from './SiderMenu';
@@ -27,6 +38,7 @@ import type {
   PortalOpenTabOptions,
   PortalTabItem,
   PortalTheme,
+  PortalThemeConfig,
 } from './types';
 import {
   appendMenuParamToPath,
@@ -47,7 +59,7 @@ import {
   serializeTabs,
   writePersistedTabs,
 } from './utils';
-import './PortalLayout.less';
+import { usePortalLayoutStyle } from './PortalLayout.styles';
 
 const { Header, Sider, Content } = Layout;
 
@@ -79,12 +91,89 @@ function buildDefaultShareLink(tab: PortalTabItem): string {
 }
 
 /**
- * 门户多页签布局组件
- *
- * 集成了业务系统切换器、主题切换、响应式侧边导航树、顶部可拖拽页签栏、
- * iframe 多页签保活与超时重试、悬浮快捷操作栏以及本地页签持久化能力。
+ * 门户首页内容渲染槽位（避免在 useMemo 内直接向外部 renderHome 传入引用 ref 的方法）
  */
-const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref) => {
+const PortalHomeSlot: React.FC<{
+  renderHome?: PortalLayoutProps['renderHome'];
+  fallbackContent?: React.ReactNode;
+  openMenu: PortalLayoutRef['openMenu'];
+  openTab: PortalLayoutRef['openTab'];
+  activeSystemId?: string;
+  menus: PortalMenuItem[];
+}> = ({ renderHome, fallbackContent, openMenu, openTab, activeSystemId, menus }) => {
+  if (renderHome) {
+    return (
+      <>
+        {renderHome({
+          openMenu,
+          openTab,
+          activeSystemId,
+          menus,
+        })}
+      </>
+    );
+  }
+  return <>{fallbackContent ?? null}</>;
+};
+
+/**
+ * 门户自定义页签内容渲染槽位（避免在 useMemo 内直接调用含 ref 闭包辅助器的 renderTabContent）
+ */
+const PortalTabContentSlot: React.FC<{
+  tab: PortalTabItem;
+  renderTabContent?: PortalLayoutProps['renderTabContent'];
+  iframeTimeoutMs: number;
+  onRefreshTab: (key?: string) => void;
+  onCloseTab: (key: string) => void;
+  onIframeLoad?: PortalLayoutProps['onIframeLoad'];
+}> = ({ tab, renderTabContent, iframeTimeoutMs, onRefreshTab, onCloseTab, onIframeLoad }) => {
+  const customRendered = renderTabContent?.(tab, {
+    refresh: () => onRefreshTab(tab.key),
+    close: () => onCloseTab(tab.key),
+  });
+  if (customRendered !== undefined) {
+    return <>{customRendered}</>;
+  }
+  if (tab.content !== undefined) {
+    return <React.Fragment key={tab.refreshVersion ?? 0}>{tab.content}</React.Fragment>;
+  }
+  return (
+    <IframeContainer
+      title={tab.titleText || (typeof tab.label === 'string' ? tab.label : tab.key)}
+      src={tab.url}
+      timeoutMs={iframeTimeoutMs}
+      reloadToken={tab.refreshVersion ? tab.refreshVersion : undefined}
+      onLoad={(iframe) => onIframeLoad?.(iframe, tab)}
+    />
+  );
+};
+
+/** PortalLayout 内层渲染属性（已解算完整主题上下文） */
+interface PortalLayoutInnerProps extends PortalLayoutProps {
+  /** 合并受控、非受控与外部 Token 后的完整主题配置 */
+  resolvedThemeConfig: Required<PortalThemeConfig>;
+  /** 全局外观实际是否为暗黑态 */
+  resolvedDark: boolean;
+  /** 当前实际生效的侧边栏明暗风格 */
+  effectiveSiderTheme: PortalTheme;
+  /** 当前是否存在受控主题属性 */
+  hasControlledTheme: boolean;
+  /** 当前是否存在已持久化的用户主题偏好 */
+  hasPersistedTheme: boolean;
+  /** 更新侧边栏明暗风格（兼容旧版 setTheme） */
+  onUpdateSiderTheme: (nextTheme: PortalTheme) => void;
+  /** 局部更新全功能主题配置 */
+  onUpdateThemeConfig: (patch: Partial<PortalThemeConfig>) => void;
+  /** 获取最新生效的完整主题配置 */
+  onGetThemeConfig: () => Required<PortalThemeConfig>;
+  /** 恢复默认全功能主题配置 */
+  onResetThemeConfig: () => void;
+}
+
+/**
+ * 门户多页签布局内层渲染体（置于可选内部 Antd ConfigProvider 内，确保样式与反馈始终读取最新主题）
+ */
+const PortalLayoutInner = forwardRef<PortalLayoutRef, PortalLayoutInnerProps>((props, ref) => {
   const {
     menus = [],
     appName = PORTAL_LAYOUT_CONSTANTS.DEFAULT_APP_NAME,
@@ -98,12 +187,23 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
     siderFooter,
     headerLeftExtra,
     headerRightRender,
-    theme: controlledTheme,
-    defaultTheme = PORTAL_THEME.DARK,
-    onThemeChange,
     showThemeSwitch = true,
-    darkModeLabel = 'Dark Mode',
-    lightModeLabel = 'Light Mode',
+    themeColorPresets = DEFAULT_PORTAL_THEME_COLORS,
+    themeRadiusOptions = DEFAULT_PORTAL_BORDER_RADIUS_OPTIONS,
+    allowCustomPrimaryColor = true,
+    themeSwitchTitle = '外观与主题',
+    persistTheme = true,
+    syncThemeToIframe = true,
+    themeStorageKey = EZ_THEME_SYNC_STORAGE_KEY,
+    resolvedThemeConfig,
+    resolvedDark,
+    effectiveSiderTheme,
+    hasControlledTheme,
+    hasPersistedTheme,
+    onUpdateSiderTheme,
+    onUpdateThemeConfig,
+    onGetThemeConfig,
+    onResetThemeConfig,
     collapsed: controlledCollapsed,
     defaultCollapsed,
     onCollapsedChange,
@@ -120,6 +220,7 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
     persistenceKey = PORTAL_LAYOUT_CONSTANTS.DEFAULT_PERSISTENCE_KEY,
     restorePersistedTabs = true,
     showTopTabBar = true,
+    tabActionPlacement,
     showTabActionFloat = true,
     extraTabActions,
     iframeTimeoutMs = PORTAL_LAYOUT_CONSTANTS.DEFAULT_IFRAME_TIMEOUT_MS,
@@ -151,6 +252,8 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
 
   const { hasPermission, hasRole } = useConfig();
   const responsive = useResponsive();
+  const { hashId, cx } = usePortalLayoutStyle();
+  const feedback = useEzAppFeedback();
 
   const permissionChecker = useMemo(
     () =>
@@ -176,18 +279,7 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
       }));
   }, [enableSystemSwitch, menus, permissionChecker]);
 
-  const [internalTheme, setInternalTheme] = useState<PortalTheme>(() => defaultTheme);
-  const currentTheme: PortalTheme = controlledTheme ?? internalTheme;
-
-  const updateTheme = useCallback(
-    (nextTheme: PortalTheme) => {
-      if (controlledTheme === undefined) {
-        setInternalTheme(nextTheme);
-      }
-      onThemeChange?.(nextTheme);
-    },
-    [controlledTheme, onThemeChange]
-  );
+  const currentTheme: PortalTheme = effectiveSiderTheme;
 
   const viewportWidth = responsive.width;
   const isBroken = viewportWidth < mobileBreakpointWidth;
@@ -478,6 +570,27 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
     activeTabKeyRef.current = activeTabKey;
     currentSystemIdRef.current = currentSystemId;
   }, [tabs, activeTabKey, currentSystemId]);
+
+  const { registerIframe, pruneIframes } = useLayoutThemeBroadcaster({
+    enabled: syncThemeToIframe,
+    storageKey: themeStorageKey,
+    resolvedThemeConfig,
+    resolvedDark,
+    persistRecord: persistTheme && hasPersistedTheme && !hasControlledTheme,
+  });
+
+  // 清理已关闭页签对应的 iframe 与子窗口引用，避免内存泄漏
+  useEffect(() => {
+    pruneIframes(new Set(tabs.map((item) => item.key)));
+  }, [pruneIframes, tabs]);
+
+  const handleInternalIframeLoad = useCallback(
+    (iframe: HTMLIFrameElement, tab: PortalTabItem) => {
+      registerIframe(tab.key, iframe);
+      onIframeLoad?.(iframe, tab);
+    },
+    [onIframeLoad, registerIframe]
+  );
 
   useEffect(() => {
     if (!persistTabs || !hasInitialized || menus.length === 0) {
@@ -850,25 +963,30 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
     [buildTabFromMenu, onTabRefresh, onTabsChange]
   );
 
-  const copyActiveTabLink = useCallback(async () => {
-    const currentKey = activeTabKeyRef.current;
-    const activeTab = tabsRef.current.find((tab) => tab.key === currentKey);
-    if (!activeTab || activeTab.isHome) {
-      return;
-    }
+  const copyTabLink = useCallback(
+    async (targetKey?: string) => {
+      const currentKey = targetKey ?? activeTabKeyRef.current;
+      const targetTab = tabsRef.current.find((tab) => tab.key === currentKey);
+      if (!targetTab || targetTab.isHome) {
+        return;
+      }
 
-    const link = getTabShareLink ? getTabShareLink(activeTab) : buildDefaultShareLink(activeTab);
-    const copied = await copyTextToClipboard(link);
-    if (onCopyLink) {
-      onCopyLink(link, copied, activeTab);
-      return;
-    }
-    if (copied) {
-      message.success('链接已复制');
-    } else {
-      message.error('复制失败，请手动复制浏览器地址');
-    }
-  }, [getTabShareLink, onCopyLink]);
+      const link = getTabShareLink
+        ? getTabShareLink(targetTab)
+        : buildDefaultShareLink(targetTab);
+      const copied = await copyTextToClipboard(link);
+      if (onCopyLink) {
+        onCopyLink(link, copied, targetTab);
+        return;
+      }
+      if (copied) {
+        feedback.message.success('链接已复制');
+      } else {
+        feedback.message.error('复制失败，请手动复制浏览器地址');
+      }
+    },
+    [feedback.message, getTabShareLink, onCopyLink]
+  );
 
   useImperativeHandle(
     ref,
@@ -882,7 +1000,9 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
       refreshTab,
       setActiveSystem: handleSystemChange,
       setCollapsed: updateCollapsed,
-      setTheme: updateTheme,
+      setTheme: onUpdateSiderTheme,
+      setThemeConfig: onUpdateThemeConfig,
+      getThemeConfig: onGetThemeConfig,
       getTabs: () => tabsRef.current,
       getActiveTabKey: () => activeTabKeyRef.current,
     }),
@@ -892,11 +1012,13 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
       closeOtherTabs,
       closeTab,
       handleSystemChange,
+      onGetThemeConfig,
+      onUpdateSiderTheme,
+      onUpdateThemeConfig,
       openMenu,
       openTab,
       refreshTab,
       updateCollapsed,
-      updateTheme,
     ]
   );
 
@@ -910,43 +1032,26 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
   const tabPaneItems = useMemo(
     () =>
       tabs.map((tab) => {
-        let children: React.ReactNode;
-        if (tab.isHome) {
-          children = (
-            <React.Fragment key={tab.refreshVersion ?? 0}>
-              {renderHome
-                ? renderHome({
-                    openMenu,
-                    openTab,
-                    activeSystemId: currentSystemId,
-                    menus,
-                  })
-                : (homeTab?.content ?? null)}
-            </React.Fragment>
-          );
-        } else {
-          const customRendered = renderTabContent?.(tab, {
-            refresh: () => refreshTab(tab.key),
-            close: () => closeTab(tab.key),
-          });
-          if (customRendered !== undefined) {
-            children = customRendered;
-          } else if (tab.content !== undefined) {
-            children = (
-              <React.Fragment key={tab.refreshVersion ?? 0}>{tab.content}</React.Fragment>
-            );
-          } else {
-            children = (
-              <IframeContainer
-                title={tab.titleText || (typeof tab.label === 'string' ? tab.label : tab.key)}
-                src={tab.url}
-                timeoutMs={iframeTimeoutMs}
-                reloadToken={tab.refreshVersion ? tab.refreshVersion : undefined}
-                onLoad={(iframe) => onIframeLoad?.(iframe, tab)}
-              />
-            );
-          }
-        }
+        const children: React.ReactNode = tab.isHome ? (
+          <PortalHomeSlot
+            key={tab.refreshVersion ?? 0}
+            renderHome={renderHome}
+            fallbackContent={homeTab?.content}
+            openMenu={openMenu}
+            openTab={openTab}
+            activeSystemId={currentSystemId}
+            menus={menus}
+          />
+        ) : (
+          <PortalTabContentSlot
+            tab={tab}
+            renderTabContent={renderTabContent}
+            iframeTimeoutMs={iframeTimeoutMs}
+            onRefreshTab={refreshTab}
+            onCloseTab={closeTab}
+            onIframeLoad={handleInternalIframeLoad}
+          />
+        );
 
         return {
           key: tab.key,
@@ -958,10 +1063,10 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
     [
       closeTab,
       currentSystemId,
+      handleInternalIframeLoad,
       homeTab?.content,
       iframeTimeoutMs,
       menus,
-      onIframeLoad,
       openMenu,
       openTab,
       refreshTab,
@@ -1023,6 +1128,8 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
   const canCloseOthers = tabs.some((tab) => tab.key !== activeTabKey && checkTabClosable(tab));
   const canCloseAll = tabs.some((tab) => checkTabClosable(tab));
   const canCopyLink = Boolean(activeTab && !activeTab.isHome);
+  const resolvedTabActionPlacement =
+    tabActionPlacement ?? (showTabActionFloat ? 'header' : 'none');
 
   const currentSystemTitle =
     currentSystem?.title
@@ -1043,13 +1150,12 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
     />
   );
 
-  const rootClassName = [
+  const rootClassName = cx(
+    hashId,
     'portal_layout_box',
     currentTheme === 'light' ? 'portal_layout_theme_light' : 'portal_layout_theme_dark',
-    className,
-  ]
-    .filter(Boolean)
-    .join(' ');
+    className
+  );
 
   return (
     <div className={rootClassName} style={style}>
@@ -1099,10 +1205,12 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
                         }
                         classNames={{
                           popup: {
-                            root:
-                              currentTheme === 'dark'
-                                ? 'portal_layout_select_dropdown portal_layout_select_dropdown_dark'
-                                : 'portal_layout_select_dropdown',
+                            root: cx(
+                              hashId,
+                              'portal_layout_select_dropdown',
+                              currentTheme === PORTAL_THEME.DARK
+                                && 'portal_layout_select_dropdown_dark'
+                            ),
                           },
                         }}
                         value={currentSystemId}
@@ -1150,42 +1258,19 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
             <div className="portal_layout_sider_footer">{siderFooter}</div>
           )}
 
-          {/* 主题切换 */}
+          {/* 方案 C 全功能主题切换器 */}
           {showThemeSwitch && (
-            <div className="portal_layout_switch_theme">
-              {!currentCollapsed ? (
-                <>
-                  <span className="portal_layout_theme_toggle_label">
-                    <span className="portal_layout_action_bulb">
-                      <BulbOutlined />
-                    </span>
-                    <span style={{ color: currentTheme !== 'dark' ? 'inherit' : '#a7b1c2' }}>
-                      {currentTheme === 'dark' ? darkModeLabel : lightModeLabel}
-                    </span>
-                  </span>
-                  <Switch
-                    checked={currentTheme === 'dark'}
-                    onChange={(checked) => updateTheme(checked ? 'dark' : 'light')}
-                  />
-                </>
-              ) : (
-                <Tooltip
-                  title={currentTheme === 'dark' ? darkModeLabel : lightModeLabel}
-                  placement="right"
-                >
-                  <button
-                    type="button"
-                    className="portal_layout_theme_toggle_compact"
-                    aria-label="切换主题"
-                    onClick={() =>
-                      updateTheme(currentTheme === 'dark' ? 'light' : 'dark')
-                    }
-                  >
-                    <BulbOutlined />
-                  </button>
-                </Tooltip>
-              )}
-            </div>
+            <ThemeSwitcher
+              value={resolvedThemeConfig}
+              resolvedDark={resolvedDark}
+              collapsed={currentCollapsed}
+              colorPresets={themeColorPresets}
+              radiusOptions={themeRadiusOptions}
+              allowCustomColor={allowCustomPrimaryColor}
+              title={themeSwitchTitle}
+              onChange={onUpdateThemeConfig}
+              onReset={onResetThemeConfig}
+            />
           )}
         </Sider>
 
@@ -1209,6 +1294,28 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
                     activeKey={activeTabKey}
                     onClick={activateTab}
                     onClose={closeTab}
+                    onRefreshTab={refreshTab}
+                    onCloseOthers={closeOtherTabs}
+                    onCloseAll={closeAllTabs}
+                    onCopyTabLink={copyTabLink}
+                    extraTabActions={extraTabActions}
+                  />
+                )}
+                {resolvedTabActionPlacement === 'header' && (
+                  <TabActionFloat
+                    placement="header"
+                    hasActiveTab={tabs.length > 0 && Boolean(activeTab)}
+                    canRefreshCurrent={canRefreshCurrent}
+                    canCloseCurrent={canCloseCurrent}
+                    canCloseOthers={canCloseOthers}
+                    canCloseAll={canCloseAll}
+                    canCopyLink={canCopyLink}
+                    onRefresh={() => refreshTab()}
+                    onCloseCurrent={() => closeTab(activeTabKey)}
+                    onCloseOthers={() => closeOtherTabs()}
+                    onCloseAll={closeAllTabs}
+                    onCopyLink={() => copyTabLink()}
+                    extraActions={extraTabActions}
                   />
                 )}
               </div>
@@ -1226,7 +1333,7 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
           >
             {isBroken && !currentCollapsed && (
               <div
-                className="portal_layout_mobile_mask"
+                className={cx(hashId, 'portal_layout_mobile_mask')}
                 onClick={(event) => {
                   event.stopPropagation();
                   updateCollapsed(true);
@@ -1243,8 +1350,9 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
                 items={tabPaneItems}
                 onChange={activateTab}
               />
-              {showTabActionFloat && (
+              {resolvedTabActionPlacement === 'float' && (
                 <TabActionFloat
+                  placement="float"
                   hasActiveTab={tabs.length > 0 && Boolean(activeTab)}
                   canRefreshCurrent={canRefreshCurrent}
                   canCloseCurrent={canCloseCurrent}
@@ -1255,7 +1363,7 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
                   onCloseCurrent={() => closeTab(activeTabKey)}
                   onCloseOthers={() => closeOtherTabs()}
                   onCloseAll={closeAllTabs}
-                  onCopyLink={copyActiveTabLink}
+                  onCopyLink={() => copyTabLink()}
                   extraActions={extraTabActions}
                 />
               )}
@@ -1264,6 +1372,67 @@ const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref)
         </div>
       </Layout>
     </div>
+  );
+});
+
+PortalLayoutInner.displayName = 'PortalLayoutInner';
+
+/**
+ * 门户多页签布局组件
+ *
+ * 集成了业务系统切换器、方案 C 全功能主题切换器（外观模式 / 全局主色 / 紧凑密度 / 圆角）、
+ * 响应式侧边导航树、顶部可拖拽页签栏、iframe 多页签保活与超时重试、悬浮快捷操作栏以及本地页签持久化能力。
+ */
+const PortalLayout = forwardRef<PortalLayoutRef, PortalLayoutProps>((props, ref) => {
+  const {
+    theme: controlledTheme,
+    defaultTheme,
+    onThemeChange,
+    themeConfig: controlledThemeConfig,
+    defaultThemeConfig,
+    onThemeConfigChange,
+    applyThemeToProvider = true,
+    persistTheme = true,
+    themeStorageKey = EZ_THEME_SYNC_STORAGE_KEY,
+  } = props;
+
+  const {
+    resolvedThemeConfig,
+    resolvedDark,
+    effectiveSiderTheme,
+    hasControlledTheme,
+    hasPersistedTheme,
+    updateSiderTheme,
+    updateThemeConfig,
+    resetThemeConfig,
+    getThemeConfig,
+    wrapWithThemeProvider,
+  } = useLayoutTheme({
+    theme: controlledTheme,
+    defaultTheme,
+    onThemeChange,
+    themeConfig: controlledThemeConfig,
+    defaultThemeConfig,
+    onThemeConfigChange,
+    applyThemeToProvider,
+    persistTheme,
+    themeStorageKey,
+  });
+
+  return wrapWithThemeProvider(
+    <PortalLayoutInner
+      ref={ref}
+      {...props}
+      resolvedThemeConfig={resolvedThemeConfig}
+      resolvedDark={resolvedDark}
+      effectiveSiderTheme={effectiveSiderTheme}
+      hasControlledTheme={hasControlledTheme}
+      hasPersistedTheme={hasPersistedTheme}
+      onUpdateSiderTheme={updateSiderTheme}
+      onUpdateThemeConfig={updateThemeConfig}
+      onGetThemeConfig={getThemeConfig}
+      onResetThemeConfig={resetThemeConfig}
+    />
   );
 });
 

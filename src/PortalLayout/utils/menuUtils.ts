@@ -1,3 +1,4 @@
+import { evaluateAccess } from '../../ConfigProvider';
 import { PORTAL_LAYOUT_CONSTANTS } from '../constants';
 import type {
   PortalMenuItem,
@@ -25,16 +26,6 @@ function isPortalMenuIndex(
   indexOrMap: PortalMenuIndex | Map<string, PortalMenuItem>
 ): indexOrMap is PortalMenuIndex {
   return 'menuMap' in indexOrMap;
-}
-
-/**
- * 判断权限/角色配置是否非空
- */
-function hasNonEmptyAuthValue(value?: string | string[] | null): value is string | string[] {
-  if (Array.isArray(value)) {
-    return value.some((item) => typeof item === 'string' && item.trim().length > 0);
-  }
-  return typeof value === 'string' && value.trim().length > 0;
 }
 
 /**
@@ -283,19 +274,16 @@ export function createPortalPermissionChecker(options?: {
   const hasPermission = options?.hasPermission;
   const hasRole = options?.hasRole;
 
-  return (menu: PortalMenuItem) => {
-    if (hasNonEmptyAuthValue(menu.permission) && hasPermission) {
-      if (!hasPermission(menu.permission)) {
-        return false;
-      }
-    }
-    if (hasNonEmptyAuthValue(menu.role) && hasRole) {
-      if (!hasRole(menu.role)) {
-        return false;
-      }
-    }
-    return true;
-  };
+  return (menu: PortalMenuItem) =>
+    evaluateAccess(
+      {
+        type: 'auth',
+        permission: menu.permission,
+        role: menu.role,
+        requireAuth: false,
+      },
+      { hasPermission, hasRole },
+    ).allowed;
 }
 
 /**

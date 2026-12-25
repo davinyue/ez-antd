@@ -31,6 +31,7 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
   textarea.select();
 
   try {
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- 非安全上下文或不支持 Clipboard API 时的降级复制实现
     return document.execCommand('copy');
   } catch {
     return false;

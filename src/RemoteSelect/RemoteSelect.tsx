@@ -247,6 +247,15 @@ class RemoteSelect extends React.Component<RemoteSelectProp, RemoteSelectState> 
     if (value && value instanceof Object && this.props.metaDataInValue) {
       value = value[this.props.valueKey!];
     }
+    const showSearchConfig =
+      this.props.showSearch === false
+        ? false
+        : {
+            ...(this.props.onSearch ? { onSearch: this.props.onSearch } : {}),
+            ...(this.props.optionFilterProp !== undefined
+              ? { optionFilterProp: this.props.optionFilterProp }
+              : {}),
+          };
     return (
       <>
         <SearchOptionReporter options={this.state.options} />
@@ -255,10 +264,8 @@ class RemoteSelect extends React.Component<RemoteSelectProp, RemoteSelectState> 
           style={this.props.style}
           options={this.state.options}
           loading={this.state.loading}
-          showSearch={this.props.showSearch}
-          onSearch={this.props.onSearch}
+          showSearch={showSearchConfig}
           onChange={this.onChange}
-          optionFilterProp={this.props.optionFilterProp}
           placeholder={this.props.placeholder}
           mode={this.props.mode}
           value={value}

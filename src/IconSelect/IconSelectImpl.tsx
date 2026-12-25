@@ -4,10 +4,11 @@ import * as FrIcon from '@fortawesome/free-regular-svg-icons';
 import * as AntdIcon from '@ant-design/icons';
 import type { IconDefinition } from '@fortawesome/fontawesome-common-types';
 import Select, { GroupBase, OnChangeValue, OptionsOrGroups, PropsValue } from 'react-select';
-import { Tooltip } from 'antd';
+import { Tooltip, type GlobalToken } from 'antd';
 import { List } from 'react-window';
 import IconShow from './IconShow';
-import './index.less';
+import { joinClassNames } from '../theme';
+import { useIconSelectStyle } from './IconSelect.styles';
 
 const classNamePrefix = 'icon_select';
 /** 选择项 */
@@ -29,8 +30,16 @@ export interface IconSelectProps {
 
 export interface IconSelectState {
   /** 输入框宽度 */
-  selectWidth: number,
-  inputValue?: string
+  selectWidth: number;
+  inputValue?: string;
+}
+
+/** 内部图标选择组件属性（含主题作用域与 Token） */
+interface IconSelectInnerProps extends IconSelectProps {
+  /** 主题样式作用域类名 */
+  styleHashId?: string;
+  /** Ant Design 当前主题 Token */
+  token: GlobalToken;
 }
 
 /** 每个图标的大小像素 */
@@ -54,7 +63,10 @@ class VirtualizedMenuList extends React.Component<any> {
     let options: OptionsOrGroups<Option, GroupBase<Option>> = this.props.options;
     const itemsPerRow = this.getItemsPerRow(selectWidth);
     if (inputValue) {
-      options = options.filter((option) => (option as Option).value.toLowerCase().indexOf(inputValue.toLowerCase()) !== -1);
+      options = options.filter(
+        (option) =>
+          (option as Option).value.toLowerCase().indexOf(inputValue.toLowerCase()) !== -1,
+      );
     }
     const values = getValue();
     let value: Option | undefined;
@@ -67,24 +79,24 @@ class VirtualizedMenuList extends React.Component<any> {
       <List
         rowProps={{}}
         listRef={this.listRef}
-        //height={maxHeight}
         rowCount={rowCount}
         rowHeight={iconSize} // 每行高度
-        //width={selectWidth} // 让宽度和输入框同步
         style={{ overflowX: 'hidden', height: maxHeight, width: selectWidth }}
         rowComponent={({ index, style }) => {
           const startIndex = index * itemsPerRow;
           const rowItems = options.slice(startIndex, startIndex + itemsPerRow);
           return (
-            <div className='icon_select_option_container' style={{ ...style }}>
+            <div className="icon_select_option_container" style={{ ...style }}>
               {rowItems.map((item) => {
                 let optionClassName = 'option_item';
                 if (item === value) {
                   optionClassName = 'option_item option_item_selected';
                 }
                 return (
-                  <Tooltip key={'icon_key_item_' + (item as Option).value}
-                    title={`${(item as Option).source}.${(item as Option).sourceKey}`}>
+                  <Tooltip
+                    key={'icon_key_item_' + (item as Option).value}
+                    title={`${(item as Option).source}.${(item as Option).sourceKey}`}
+                  >
                     <div
                       key={'icon_key' + (item as Option).value}
                       className={optionClassName}
@@ -113,20 +125,19 @@ const CustomSingleValue = ({ data }: { data: any }) => {
   );
 };
 
-class IconSelect extends React.Component<IconSelectProps, IconSelectState> {
+class IconSelectInner extends React.Component<IconSelectInnerProps, IconSelectState> {
   selectRef: React.RefObject<any>;
   selectOptions?: OptionsOrGroups<Option, GroupBase<Option>>;
   optionMap?: Map<string, Option>;
-  constructor(props: IconSelectProps) {
+  constructor(props: IconSelectInnerProps) {
     super(props);
     this.selectRef = React.createRef();
     this.buildIconSelectOptions();
     this.state = {
-      selectWidth: 200
+      selectWidth: 200,
     };
     this.updateWidth = this.updateWidth.bind(this);
   }
-
 
   buildIconSelectOptions() {
     this.optionMap = new Map();
@@ -134,9 +145,9 @@ class IconSelect extends React.Component<IconSelectProps, IconSelectState> {
     for (const key in AntdIcon) {
       if ((AntdIcon as any)[key].render instanceof Function) {
         const option: Option = {
-          value: 'antd' + '$' + key,
+          value: 'antd$' + key,
           source: 'Antd',
-          sourceKey: key
+          sourceKey: key,
         };
         ret.push(option);
         this.optionMap!.set(option.value, option);
@@ -145,9 +156,9 @@ class IconSelect extends React.Component<IconSelectProps, IconSelectState> {
     for (const key in FsIcon) {
       if (this.isIconDefinition((FsIcon as any)[key])) {
         const option: Option = {
-          value: 'fs' + '$' + key,
+          value: 'fs$' + key,
           source: 'FreeSolid',
-          sourceKey: key
+          sourceKey: key,
         };
         ret.push(option);
         this.optionMap!.set(option.value, option);
@@ -156,9 +167,9 @@ class IconSelect extends React.Component<IconSelectProps, IconSelectState> {
     for (const key in FrIcon) {
       if (this.isIconDefinition((FrIcon as any)[key])) {
         const option: Option = {
-          value: 'fr' + '$' + key,
+          value: 'fr$' + key,
           source: 'FreeRegular',
-          sourceKey: key
+          sourceKey: key,
         };
         ret.push(option);
         this.optionMap!.set(option.value, option);
@@ -193,45 +204,116 @@ class IconSelect extends React.Component<IconSelectProps, IconSelectState> {
   }
 
   render(): React.ReactNode {
+    const { token, styleHashId } = this.props;
     let value: PropsValue<Option> | undefined = undefined;
     if (this.props.value) {
       value = this.optionMap!.get(this.props.value);
     }
     return (
-      <div ref={this.selectRef} className='icon_select_container'>
+      <div ref={this.selectRef} className={joinClassNames('icon_select_container', styleHashId)}>
         <Select
           classNamePrefix={classNamePrefix}
           options={this.selectOptions}
-          onInputChange={(value) => {
-            this.setState({ inputValue: value });
+          onInputChange={(val) => {
+            this.setState({ inputValue: val });
           }}
           components={{
-            //自定义菜单列表
+            // 自定义菜单列表
             MenuList: (props) => (
-              <VirtualizedMenuList {...props}
+              <VirtualizedMenuList
+                {...props}
                 selectWidth={this.state.selectWidth}
-                inputValue={this.state.inputValue} />
+                inputValue={this.state.inputValue}
+              />
             ),
-            SingleValue: CustomSingleValue
+            SingleValue: CustomSingleValue,
           }}
           isDisabled={this.props.disabled}
           isClearable
-          placeholder='请选择图标'
+          placeholder="请选择图标"
           styles={{
+            control: (provided, state) => ({
+              ...provided,
+              minHeight: token.controlHeight,
+              borderRadius: token.borderRadius,
+              backgroundColor: state.isDisabled
+                ? token.colorBgContainerDisabled
+                : token.colorBgContainer,
+              borderColor: state.isFocused ? token.colorPrimary : token.colorBorder,
+              boxShadow: state.isFocused ? `0 0 0 2px ${token.controlOutline}` : 'none',
+              '&:hover': {
+                borderColor: state.isDisabled
+                  ? token.colorBorder
+                  : state.isFocused
+                    ? token.colorPrimary
+                    : token.colorPrimaryHover,
+              },
+            }),
+            valueContainer: (provided) => ({
+              ...provided,
+              padding: '1px 8px',
+            }),
+            input: (provided) => ({
+              ...provided,
+              color: token.colorText,
+            }),
+            placeholder: (provided, state) => ({
+              ...provided,
+              color: state.isDisabled ? token.colorTextDisabled : token.colorTextPlaceholder,
+            }),
+            singleValue: (provided, state) => ({
+              ...provided,
+              color: state.isDisabled ? token.colorTextDisabled : token.colorText,
+            }),
+            indicatorSeparator: (provided) => ({
+              ...provided,
+              backgroundColor: token.colorSplit,
+            }),
+            dropdownIndicator: (provided, state) => ({
+              ...provided,
+              color: state.isDisabled ? token.colorTextDisabled : token.colorTextQuaternary,
+              '&:hover': {
+                color: state.isDisabled ? token.colorTextDisabled : token.colorTextSecondary,
+              },
+            }),
+            clearIndicator: (provided) => ({
+              ...provided,
+              color: token.colorTextQuaternary,
+              '&:hover': {
+                color: token.colorTextSecondary,
+              },
+            }),
+            indicatorsContainer: (provided) => ({
+              ...provided,
+              height: token.controlHeight,
+            }),
             menu: (provided) => ({
               ...provided,
               // 让下拉框宽度和输入框同步
               width: this.state.selectWidth,
+              backgroundColor: token.colorBgElevated,
+              border: `1px solid ${token.colorBorderSecondary}`,
+              borderRadius: token.borderRadiusLG,
+              boxShadow: token.boxShadowSecondary,
+              overflow: 'hidden',
+            }),
+            menuList: (provided) => ({
+              ...provided,
+              padding: 0,
+              backgroundColor: token.colorBgElevated,
+            }),
+            noOptionsMessage: (provided) => ({
+              ...provided,
+              color: token.colorTextTertiary,
             }),
           }}
-          //menuIsOpen, 打开下拉菜单好调整样式
           onChange={(option: OnChangeValue<Option, false>) => {
-            let value: string | undefined;
+            let nextValue: string | undefined;
             if (option) {
-              value = option.value;
+              nextValue = option.value;
             }
             if (this.props.onChange) {
-              this.props.onChange(value);
+              this.props.onChange(nextValue);
             }
           }}
           value={value}
@@ -241,4 +323,14 @@ class IconSelect extends React.Component<IconSelectProps, IconSelectState> {
   }
 }
 
-export default IconSelect;
+/**
+ * 图标选择器实现组件（接入 Ant Design CSS-in-JS 主题 Token）
+ * @param props 图标选择器属性
+ * @returns 图标选择器组件
+ */
+function IconSelectImpl(props: IconSelectProps) {
+  const { hashId, token } = useIconSelectStyle();
+  return <IconSelectInner {...props} styleHashId={hashId} token={token} />;
+}
+
+export default IconSelectImpl;

@@ -6,7 +6,8 @@ import { DeleteOutlined, EditOutlined, PlusSquareOutlined } from '@ant-design/ic
 import { v1 as uuidv1 } from '../utils/uuid';
 import { ConfigContext, EzAntdConfig } from '../ConfigProvider';
 import FeaturePoint from '../FeaturePoint';
-import './index.less';
+import { joinClassNames } from '../theme';
+import { useRemoteTreeStyle } from './RemoteTree.styles';
 
 const { Search } = Input;
 
@@ -100,6 +101,12 @@ export interface RemoteTreeProp {
   titleRender?: (value: any) => any;
 }
 
+/** 内部树形组件属性（含主题作用域类名） */
+interface RemoteTreeInnerProps extends RemoteTreeProp {
+  /** 主题样式作用域类名 */
+  styleHashId?: string;
+}
+
 /**
  * RemoteTree 组件状态接口
  */
@@ -111,10 +118,10 @@ export interface RemoteTreeState {
 }
 
 /**
- * 远程数据树形组件
+ * 远程数据树形组件内部实现
  * 支持异步加载数据、节点增删改、搜索等功能
  */
-class RemoteTree extends React.Component<RemoteTreeProp, RemoteTreeState> {
+class RemoteTreeInner extends React.Component<RemoteTreeInnerProps, RemoteTreeState> {
   /** 默认属性配置 */
   static defaultProps = {
     needQueryParam: false,
@@ -124,16 +131,16 @@ class RemoteTree extends React.Component<RemoteTreeProp, RemoteTreeState> {
     showAddSon: false,
     showDelete: false,
     showSearch: false,
-    returnSourceData: false
+    returnSourceData: false,
   };
   static contextType = ConfigContext;
   declare context: EzAntdConfig;
 
-  constructor(props: RemoteTreeProp) {
+  constructor(props: RemoteTreeInnerProps) {
     super(props);
     this.state = {
       treeDatas: [],
-      loading: false
+      loading: false,
     };
     this.loadSonData = this.loadSonData.bind(this);
     this.handleAddSon = this.handleAddSon.bind(this);
@@ -158,7 +165,7 @@ class RemoteTree extends React.Component<RemoteTreeProp, RemoteTreeState> {
    */
   handleOnSelect(keys: any[]) {
     const ret: Array<any> = [];
-    keys.forEach(key => {
+    keys.forEach((key) => {
       const sourceData = this.keyMapSourceData[key];
       const returnData = sourceData[this.props.valueKey!];
       if (this.props.returnSourceData) {
@@ -260,7 +267,7 @@ class RemoteTree extends React.Component<RemoteTreeProp, RemoteTreeState> {
     const treeData = {
       title: sourceData[this.props.labelKey!],
       key: uuidv1(),
-      isLeaf: sourceData.isLeaf
+      isLeaf: sourceData.isLeaf,
     };
     this.keyMapSourceData[treeData.key] = sourceData;
     return treeData;
@@ -279,7 +286,7 @@ class RemoteTree extends React.Component<RemoteTreeProp, RemoteTreeState> {
     let { queryParam } = this.props;
     if (!(!api || (needQueryParam && !queryParam))) {
       this.setState({
-        loading: true
+        loading: true,
       });
       if (!queryParam) {
         queryParam = {};
@@ -310,7 +317,7 @@ class RemoteTree extends React.Component<RemoteTreeProp, RemoteTreeState> {
   async loadSonData(node: any) {
     const { request, responseIsSuccess } = this.context;
     let sonQueryParam: any = {
-      parentId: this.keyMapSourceData[node.key][this.props.valueKey!]
+      parentId: this.keyMapSourceData[node.key][this.props.valueKey!],
     };
     sonQueryParam = mergeObj(sonQueryParam, this.props.defaultParam!);
     if (this.props.onLoadSonData instanceof Function) {
@@ -320,7 +327,7 @@ class RemoteTree extends React.Component<RemoteTreeProp, RemoteTreeState> {
       try {
         const response = await request.getRequest(this.props.api, sonQueryParam);
         if (responseIsSuccess(response)) {
-          //子项目
+          // 子项目
           const sonOptions: Array<any> = [];
           if (response.data && response.data.data) {
             response.data.data.forEach((element: any) => {
@@ -332,7 +339,7 @@ class RemoteTree extends React.Component<RemoteTreeProp, RemoteTreeState> {
             });
           }
           node.children = sonOptions;
-          //如果子项目长度为0, 则当级设置为子级
+          // 如果子项目长度为0, 则当级设置为子级
           if (sonOptions.length == 0) {
             node.isLeaf = true;
             delete node.children;
@@ -360,8 +367,11 @@ class RemoteTree extends React.Component<RemoteTreeProp, RemoteTreeState> {
     }
   }
 
-  async componentDidUpdate(prevProps: RemoteTreeProp) {
-    if (!compare(prevProps.queryParam, this.props.queryParam) || !compare(prevProps.api, this.props.api)) {
+  async componentDidUpdate(prevProps: RemoteTreeInnerProps) {
+    if (
+      !compare(prevProps.queryParam, this.props.queryParam) ||
+      !compare(prevProps.api, this.props.api)
+    ) {
       this.setState({ treeDatas: [] });
       await this.loadFirstData();
     }
@@ -387,110 +397,108 @@ class RemoteTree extends React.Component<RemoteTreeProp, RemoteTreeState> {
     if (this.props.titleRender) {
       return this.props.titleRender(this.keyMapSourceData[node.key]);
     } else {
-      return (<>{node.title}</>);
+      return <>{node.title}</>;
     }
   }
 
   render() {
     const showTopMenu = this.props.showSearch;
+    const { styleHashId } = this.props;
     return (
       <>
         {showTopMenu ? (
-          <div className='remote_tree_top_menu_box'>
+          <div className={joinClassNames('remote_tree_top_menu_box', styleHashId)}>
             {this.props.showSearch ? (
               <Search
-                className='remote_tree_top_search'
-                placeholder='输入关键字回车搜索'
+                className="remote_tree_top_search"
+                placeholder="输入关键字回车搜索"
                 allowClear
-                size='middle'
+                size="middle"
                 onSearch={this.handleSearch}
               />
-            ) : (<></>)}
+            ) : (
+              <></>
+            )}
           </div>
-        ) : (<></>)}
+        ) : (
+          <></>
+        )}
         <Tree
           treeData={this.state.treeDatas}
           showLine
           onSelect={this.handleOnSelect}
           loadData={this.loadSonData}
-          className='remote_tree_box'
+          className={joinClassNames('remote_tree_box', styleHashId)}
           titleRender={(node) => {
             return (
-              <div className='remote_tree_title_box'>
-                <div className='remote_tree_title'>
-                  {this.getTitle(node)}
-                </div>
-                {
-                  /* 当 showAddSon 为 true 时才渲染添加子级按钮，如果 addSonMenuCode 有值则使用 FeaturePoint 嵌套 */
-                  this.props.showAddSon ? (
-                    <div className='remote_tree_menu_add'>
-                      {this.props.addSonMenuCode ? (
-                        <FeaturePoint code={this.props.addSonMenuCode}>
-                          <Tooltip placement='top' title='添加子级'>
-                            <PlusSquareOutlined
-                              className='tree-icon tree-icon-add'
-                              onClick={(event) => this.handleAddSon(event, node)}
-                            />
-                          </Tooltip>
-                        </FeaturePoint>
-                      ) : (
-                        <Tooltip placement='top' title='添加子级'>
+              <div className="remote_tree_title_box">
+                <div className="remote_tree_title">{this.getTitle(node)}</div>
+                {/* 当 showAddSon 为 true 时才渲染添加子级按钮，如果 addSonMenuCode 有值则使用 FeaturePoint 嵌套 */}
+                {this.props.showAddSon ? (
+                  <div className="remote_tree_menu_add">
+                    {this.props.addSonMenuCode ? (
+                      <FeaturePoint code={this.props.addSonMenuCode}>
+                        <Tooltip placement="top" title="添加子级">
                           <PlusSquareOutlined
-                            className='tree-icon tree-icon-add'
+                            className="tree-icon tree-icon-add"
                             onClick={(event) => this.handleAddSon(event, node)}
                           />
                         </Tooltip>
-                      )}
-                    </div>)
-                    :
-                    null
-                }
-                {
-                  /* 当 showEdit 为 true 时才渲染编辑按钮，如果 editMenuCode 有值则使用 FeaturePoint 嵌套 */
-                  this.props.showEdit ? (
-                    <div className='remote_tree_menu_edit'>
-                      {this.props.editMenuCode ? (
-                        <FeaturePoint code={this.props.editMenuCode}>
-                          <Tooltip placement='top' title='修改'>
-                            <EditOutlined
-                              className='tree-icon tree-icon-edit'
-                              onClick={(event) => this.handleEdit(event, node)} />
-                          </Tooltip>
-                        </FeaturePoint>
-                      ) : (
-                        <Tooltip placement='top' title='修改'>
+                      </FeaturePoint>
+                    ) : (
+                      <Tooltip placement="top" title="添加子级">
+                        <PlusSquareOutlined
+                          className="tree-icon tree-icon-add"
+                          onClick={(event) => this.handleAddSon(event, node)}
+                        />
+                      </Tooltip>
+                    )}
+                  </div>
+                ) : null}
+                {/* 当 showEdit 为 true 时才渲染编辑按钮，如果 editMenuCode 有值则使用 FeaturePoint 嵌套 */}
+                {this.props.showEdit ? (
+                  <div className="remote_tree_menu_edit">
+                    {this.props.editMenuCode ? (
+                      <FeaturePoint code={this.props.editMenuCode}>
+                        <Tooltip placement="top" title="修改">
                           <EditOutlined
-                            className='tree-icon tree-icon-edit'
-                            onClick={(event) => this.handleEdit(event, node)} />
+                            className="tree-icon tree-icon-edit"
+                            onClick={(event) => this.handleEdit(event, node)}
+                          />
                         </Tooltip>
-                      )}
-                    </div>)
-                    :
-                    null
-                }
-                {
-                  /* 当 showDelete 为 true 时才渲染删除按钮，如果 deleteMenuCode 有值则使用 FeaturePoint 嵌套 */
-                  this.props.showDelete ? (
-                    <div className='remote_tree_menu_delete'>
-                      {this.props.deleteMenuCode ? (
-                        <FeaturePoint code={this.props.deleteMenuCode}>
-                          <Tooltip placement='top' title='删除'>
-                            <DeleteOutlined
-                              className='tree-icon tree-icon-delete'
-                              onClick={(event) => this.handleDelete(event, node)} />
-                          </Tooltip>
-                        </FeaturePoint>
-                      ) : (
-                        <Tooltip placement='top' title='删除'>
+                      </FeaturePoint>
+                    ) : (
+                      <Tooltip placement="top" title="修改">
+                        <EditOutlined
+                          className="tree-icon tree-icon-edit"
+                          onClick={(event) => this.handleEdit(event, node)}
+                        />
+                      </Tooltip>
+                    )}
+                  </div>
+                ) : null}
+                {/* 当 showDelete 为 true 时才渲染删除按钮，如果 deleteMenuCode 有值则使用 FeaturePoint 嵌套 */}
+                {this.props.showDelete ? (
+                  <div className="remote_tree_menu_delete">
+                    {this.props.deleteMenuCode ? (
+                      <FeaturePoint code={this.props.deleteMenuCode}>
+                        <Tooltip placement="top" title="删除">
                           <DeleteOutlined
-                            className='tree-icon tree-icon-delete'
-                            onClick={(event) => this.handleDelete(event, node)} />
+                            className="tree-icon tree-icon-delete"
+                            onClick={(event) => this.handleDelete(event, node)}
+                          />
                         </Tooltip>
-                      )}
-                    </div>)
-                    :
-                    null
-                }
+                      </FeaturePoint>
+                    ) : (
+                      <Tooltip placement="top" title="删除">
+                        <DeleteOutlined
+                          className="tree-icon tree-icon-delete"
+                          onClick={(event) => this.handleDelete(event, node)}
+                        />
+                      </Tooltip>
+                    )}
+                  </div>
+                ) : null}
               </div>
             );
           }}
@@ -499,5 +507,19 @@ class RemoteTree extends React.Component<RemoteTreeProp, RemoteTreeState> {
     );
   }
 }
+
+/**
+ * 远程数据树形组件
+ * 支持异步加载数据、节点增删改、搜索等功能并接入 Ant Design 主题样式
+ *
+ * @param props 远程树形组件属性
+ * @returns 远程树形组件
+ */
+const RemoteTree = React.forwardRef<RemoteTreeInner, RemoteTreeProp>((props, ref) => {
+  const { hashId } = useRemoteTreeStyle();
+  return <RemoteTreeInner ref={ref} {...props} styleHashId={hashId} />;
+});
+
+RemoteTree.displayName = 'RemoteTree';
 
 export default RemoteTree;

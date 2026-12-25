@@ -10,15 +10,19 @@ const responsiveState = vi.hoisted(() => ({
   isMobile: false,
 }));
 
-vi.mock('antd', () => ({
-  Dropdown: (props: DropdownProps) => {
-    dropdownProps = props;
-    return <div data-testid="user-dropdown">{props.children}</div>;
-  },
-  Avatar: (props: AvatarProps) => (
-    <div data-testid="avatar" data-src={String(props.src ?? '')} />
-  ),
-}));
+vi.mock('antd', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('antd')>();
+  return {
+    ...actual,
+    Dropdown: (props: DropdownProps) => {
+      dropdownProps = props;
+      return <div data-testid="user-dropdown">{props.children}</div>;
+    },
+    Avatar: (props: AvatarProps) => (
+      <div data-testid="avatar" data-src={String(props.src ?? '')} />
+    ),
+  };
+});
 
 vi.mock('../../Grid', () => ({
   useResponsive: () => ({ isMobile: responsiveState.isMobile }),
@@ -117,7 +121,8 @@ describe('PortalLayout HeaderMenu', () => {
     responsiveState.isMobile = true;
     rerender(<HeaderMenu userInfo={{ userName: '张三' }} />);
     expect(container.querySelector('.portal_header_menu_userinfo_name')).toBeNull();
-    expect(dropdownProps?.classNames).toEqual({ root: 'portal_header_menu_dropdown_xs' });
+    const dropdownRoot = (dropdownProps?.classNames as { root?: string } | undefined)?.root ?? '';
+    expect(dropdownRoot.split(/\s+/)).toContain('portal_header_menu_dropdown_xs');
   });
 
   it('triggers onUserMenuClick for custom items and onLogout for logout item', () => {

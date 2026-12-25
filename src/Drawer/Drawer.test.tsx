@@ -6,31 +6,35 @@ import Drawer from './Drawer';
 
 let drawerProps: DrawerProps | undefined;
 
-vi.mock('antd', () => ({
-  Drawer: (props: DrawerProps) => {
-    drawerProps = props;
-    return (
-      <div>
-        <div>{props.title}</div>
-        <div>{props.children}</div>
-        <div>{props.footer}</div>
-      </div>
-    );
-  },
-  Button: ({
-    children,
-    onClick,
-    disabled,
-  }: {
-    children: React.ReactNode;
-    onClick?: React.MouseEventHandler;
-    disabled?: boolean;
-  }) => (
-    <button type="button" disabled={disabled} onClick={onClick}>
-      {children}
-    </button>
-  ),
-}));
+vi.mock('antd', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('antd')>();
+  return {
+    ...actual,
+    Drawer: (props: DrawerProps) => {
+      drawerProps = props;
+      return (
+        <div>
+          <div>{props.title}</div>
+          <div>{props.children}</div>
+          <div>{props.footer}</div>
+        </div>
+      );
+    },
+    Button: ({
+      children,
+      onClick,
+      disabled,
+    }: {
+      children: React.ReactNode;
+      onClick?: React.MouseEventHandler;
+      disabled?: boolean;
+    }) => (
+      <button type="button" disabled={disabled} onClick={onClick}>
+        {children}
+      </button>
+    ),
+  };
+});
 
 vi.mock('@ant-design/icons', () => ({
   RollbackOutlined: () => <span />,

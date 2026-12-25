@@ -19,8 +19,12 @@
 
   &__hero {
     border-radius: 12px;
-    background: linear-gradient(135deg, #f8faff 0%, #eef2ff 100%);
-    border: 1px solid #dbe4ff;
+    background: linear-gradient(
+      135deg,
+      var(--example-bg-container, #f8faff) 0%,
+      var(--example-primary-bg, #eef2ff) 100%
+    );
+    border: 1px solid var(--example-primary-border, #dbe4ff);
 
     .ant-card-body {
       padding: 16px 20px;
@@ -72,7 +76,7 @@
     align-items: center;
     gap: 8px;
     font-weight: 600;
-    color: #0f172a;
+    color: var(--example-text, #0f172a);
   }
 
   &__quick-desc {
@@ -94,7 +98,7 @@
     justify-content: space-between;
     gap: 8px 16px;
     padding: 6px 0;
-    border-bottom: 1px dashed #eef2f6;
+    border-bottom: 1px dashed var(--example-border-secondary, #eef2f6);
 
     &:last-child {
       border-bottom: none;
@@ -103,7 +107,7 @@
 
   &__control-label {
     font-size: 13px;
-    color: #334155;
+    color: var(--example-text-secondary, #334155);
     font-weight: 500;
   }
 
@@ -128,18 +132,18 @@
     gap: 8px;
     padding: 6px 10px;
     border-radius: 8px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--example-bg-subtle, #f8fafc);
+    border: 1px solid var(--example-border-secondary, #e2e8f0);
     font-size: 12px;
   }
 
   &__log-time {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    color: #64748b;
+    color: var(--example-text-tertiary, #64748b);
   }
 
   &__log-detail {
-    color: #334155;
+    color: var(--example-text-secondary, #334155);
     word-break: break-all;
   }
 

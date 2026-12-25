@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within, act } from '@testing-library/react';
-import { Modal, message } from 'antd';
+import { App as AntdApp, ConfigProvider as AntdConfigProvider, Modal, message, theme as antdTheme } from 'antd';
 import { StarOutlined } from '@ant-design/icons';
 import Auth from '../Auth';
 import { ConfigProvider, hasAuthPermission, type EzAntdConfig } from '../ConfigProvider';
@@ -140,8 +140,11 @@ describe('TableActions', () => {
         type: 'edit',
         isShow: false,
         featurePointCode: 'user.edit',
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- 测试旧版 permission/role/requireAuth 兼容行为
         permission: 'user:edit',
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- 测试旧版 permission/role/requireAuth 兼容行为
         role: 'admin',
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- 测试旧版 permission/role/requireAuth 兼容行为
         requireAuth: false,
         onClick: vi.fn(),
       };
@@ -172,7 +175,9 @@ describe('TableActions', () => {
           {
             type: 'edit',
             featurePointCode: 'fp.allowed',
+            // eslint-disable-next-line @typescript-eslint/no-deprecated -- 测试旧版 permission/role 兼容优先级
             permission: 'other:denied',
+            // eslint-disable-next-line @typescript-eslint/no-deprecated -- 测试旧版 permission/role 兼容优先级
             role: 'superadmin',
             onClick: vi.fn(),
           },
@@ -186,6 +191,7 @@ describe('TableActions', () => {
           {
             type: 'edit',
             featurePointCode: 'fp.denied',
+            // eslint-disable-next-line @typescript-eslint/no-deprecated -- 测试旧版 requireAuth 兼容优先级
             requireAuth: false,
             onClick: vi.fn(),
           },
@@ -209,6 +215,7 @@ describe('TableActions', () => {
       // 未传 permission/role/featurePointCode 时，ActionButton 直接渲染不包裹 Auth
       expect(isTableActionVisible(openAction, unauthConfig)).toBe(true);
       // 直接调用 hasAuthPermission（requireAuth 默认 true）则返回 false
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- 测试旧版 hasAuthPermission 兼容行为
       expect(hasAuthPermission({}, unauthConfig)).toBe(false);
 
       // 桌面端与移动端均保持一致可见
@@ -291,6 +298,7 @@ describe('TableActions', () => {
       ];
 
       cases.forEach(({ config, options, expected }) => {
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- 测试旧版 hasAuthPermission 兼容行为
         expect(hasAuthPermission(options, config)).toBe(expected);
         expect(
           isTableActionVisible({ type: 'edit', ...options, onClick: vi.fn() }, config),
@@ -298,6 +306,7 @@ describe('TableActions', () => {
 
         const { unmount } = render(
           <ConfigProvider value={config}>
+            {/* eslint-disable-next-line @typescript-eslint/no-deprecated -- 测试旧版 Auth 组件兼容行为 */}
             <Auth {...options}>
               <span data-testid="auth-child">allowed</span>
             </Auth>
@@ -610,8 +619,11 @@ describe('TableActions', () => {
       };
 
       const actions: ActionConfig[] = [
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- 测试旧版 permission 属性兼容过滤
         { type: 'view', permission: 'user:view', onClick: vi.fn() },
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- 测试旧版 permission 属性兼容过滤
         { type: 'edit', permission: 'user:edit', onClick: vi.fn() },
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- 测试旧版 permission 属性兼容过滤
         { type: 'permission', permission: 'user:perm', onClick: vi.fn() },
         { type: 'reset', isShow: false, onClick: vi.fn() },
         { type: 'delete', featurePointCode: 'user.delete', onClick: vi.fn() },
@@ -639,6 +651,7 @@ describe('TableActions', () => {
         <ConfigProvider value={noAuthConfig}>
           <TableActions
             actions={[
+              // eslint-disable-next-line @typescript-eslint/no-deprecated -- 测试旧版 permission 属性兼容过滤
               { type: 'view', permission: 'user:view', onClick: vi.fn() },
               { type: 'edit', isShow: false, onClick: vi.fn() },
             ]}
@@ -972,7 +985,9 @@ describe('TableActions', () => {
         hasPermission: (perm) => (perm === 'user:delete' ? allowDelete : true),
       };
       const stableActions: ActionConfig[] = [
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- 测试旧版 permission 动态闭包兼容行为
         { type: 'view', permission: 'user:view', onClick: vi.fn() },
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- 测试旧版 permission 动态闭包兼容行为
         { type: 'delete', permission: 'user:delete', onClick: vi.fn() },
       ];
 
@@ -1195,6 +1210,66 @@ describe('TableActions', () => {
         HTMLElement.prototype.getBoundingClientRect = originalGetBoundingClientRect;
         window.getComputedStyle = originalGetComputedStyle;
       }
+    });
+  });
+
+  describe('CSS-in-JS theme & App dynamic feedback support', () => {
+    it('attaches hashId to TableActions and MobileActionSheet and reflects darkAlgorithm tokens', () => {
+      const { container } = render(
+        <AntdConfigProvider theme={{ algorithm: antdTheme.darkAlgorithm }}>
+          <TableActions mobileMode="mobile" actions={createSampleActions({}, 5)} />
+        </AntdConfigProvider>,
+      );
+
+      const wrapper = container.querySelector('.table-actions') as HTMLElement;
+      const wrapperHash = wrapper.className.match(/\bez-css-[a-z0-9]+\b/)?.[0] ?? '';
+      expect(wrapperHash).not.toBe('');
+
+      fireEvent.click(screen.getByRole('button', { name: '更多' }));
+      const sheet = document.body.querySelector('.table-actions-sheet') as HTMLElement;
+      const sheetHash = sheet.className.match(/\bez-css-[a-z0-9]+\b/)?.[0] ?? '';
+      expect(sheetHash).not.toBe('');
+      const panel = sheet.querySelector('.table-actions-sheet__panel') as HTMLElement;
+
+      const styleTexts = Array.from(document.head.querySelectorAll('style')).map(
+        (styleEl) => styleEl.textContent || '',
+      );
+      const wrapperCss = styleTexts.filter((text) => text.includes(wrapperHash)).join('\n');
+      expect(wrapperCss).toContain(
+        `:where(.${wrapperHash}).table-actions.table-actions--mobile.table-actions--mobile .table-actions__mobile-btn`,
+      );
+
+      const sheetCss = styleTexts.filter((text) => text.includes(sheetHash)).join('\n');
+      expect(sheetCss).toContain(
+        `:where(.${sheetHash}).table-actions-sheet .table-actions-sheet__panel`,
+      );
+      expect(sheetCss).not.toContain(`:where(.${sheetHash}).table-actions-sheet__panel`);
+      expect(window.getComputedStyle(panel).backgroundColor).toBe('rgb(31, 31, 31)');
+    });
+
+    it('uses App dynamic modal feedback when wrapped inside Antd App', () => {
+      const staticConfirmSpy = vi.spyOn(Modal, 'confirm');
+
+      render(
+        <AntdConfigProvider>
+          <AntdApp>
+            <TableActions
+              mobileMode="desktop"
+              actions={[
+                {
+                  type: 'delete',
+                  confirm: { title: '动态确认框测试' },
+                  onClick: vi.fn(),
+                },
+              ]}
+            />
+          </AntdApp>
+        </AntdConfigProvider>,
+      );
+
+      fireEvent.click(document.querySelector('.action-button.action-delete') as HTMLElement);
+      expect(staticConfirmSpy).not.toHaveBeenCalled();
+      expect(document.querySelector('.ant-modal-confirm-title')).toHaveTextContent('动态确认框测试');
     });
   });
 });

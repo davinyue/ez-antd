@@ -122,4 +122,53 @@ describe('PortalLayout TopTabBar', () => {
 
     expect(container.querySelector('.portal_top_tab_bar_close')).not.toBeNull();
   });
+
+  it('opens per-tab right-click context menu and invokes actions for the clicked tab', () => {
+    const onClose = vi.fn();
+    const onRefreshTab = vi.fn();
+    const onCloseOthers = vi.fn();
+    const onCloseAll = vi.fn();
+    const onCopyTabLink = vi.fn();
+
+    render(
+      <TopTabBar
+        tabs={[
+          ...sampleTabs,
+          { key: 'roles', label: '角色管理' },
+        ]}
+        activeKey="index"
+        onClick={vi.fn()}
+        onClose={onClose}
+        onRefreshTab={onRefreshTab}
+        onCloseOthers={onCloseOthers}
+        onCloseAll={onCloseAll}
+        onCopyTabLink={onCopyTabLink}
+      />
+    );
+
+    // 右键非激活页签「用户管理」
+    fireEvent.contextMenu(screen.getByText('用户管理'), { clientX: 240, clientY: 48 });
+    expect(screen.getByRole('menu', { name: '页签右键菜单' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '刷新此页' }));
+    expect(onRefreshTab).toHaveBeenCalledWith('users');
+    expect(screen.queryByRole('menu', { name: '页签右键菜单' })).toBeNull();
+
+    fireEvent.contextMenu(screen.getByText('用户管理'), { clientX: 240, clientY: 48 });
+    fireEvent.click(screen.getByRole('button', { name: '复制链接' }));
+    expect(onCopyTabLink).toHaveBeenCalledWith('users');
+
+    fireEvent.contextMenu(screen.getByText('用户管理'), { clientX: 240, clientY: 48 });
+    fireEvent.click(screen.getByRole('button', { name: '关闭其他' }));
+    expect(onCloseOthers).toHaveBeenCalledWith('users');
+
+    // 右键首页页签时，刷新、复制链接与关闭当前均应禁用
+    fireEvent.contextMenu(screen.getByText('首页'), { clientX: 120, clientY: 48 });
+    expect(screen.getByRole('button', { name: '刷新此页' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '复制链接' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '关闭当前' })).toBeDisabled();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu', { name: '页签右键菜单' })).toBeNull();
+  });
 });

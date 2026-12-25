@@ -99,9 +99,13 @@ describe('DrawerRemoteTableSelect', () => {
       />
     );
 
+    expect(remoteTableProps?.rowSelection?.preserveSelectedRowKeys).toBe(true);
+
     act(() => {
-      remoteTableProps?.rowSelection?.onSelect(row1, true);
-      remoteTableProps?.rowSelection?.onSelect(row2, true);
+      remoteTableProps?.rowSelection?.onChange(['p1'], [row1], { type: 'single' });
+    });
+    act(() => {
+      remoteTableProps?.rowSelection?.onChange(['p1', 'p2'], [row1, row2], { type: 'all' });
     });
 
     expect(screen.getByRole('button', { name: '确认 (2)' })).toBeInTheDocument();
@@ -114,7 +118,7 @@ describe('DrawerRemoteTableSelect', () => {
 
     // 重新选中 1 项并确认
     act(() => {
-      remoteTableProps?.rowSelection?.onSelect(row1, true);
+      remoteTableProps?.rowSelection?.onChange(['p1'], [row1], { type: 'single' });
     });
     fireEvent.click(screen.getByRole('button', { name: '确认 (1)' }));
     expect(onChange).toHaveBeenCalledWith([row1]);
@@ -167,17 +171,41 @@ describe('DrawerRemoteTableSelect', () => {
     expect(remoteTableProps?.rowSelection?.type).toBe('radio');
 
     act(() => {
-      remoteTableProps?.rowSelection?.onSelect(row1, true);
+      remoteTableProps?.rowSelection?.onChange(['r1'], [row1], { type: 'single' });
     });
     expect(remoteTableProps?.rowSelection?.selectedRowKeys).toEqual(['r1']);
 
     act(() => {
-      remoteTableProps?.rowSelection?.onSelect(row2, true);
+      remoteTableProps?.rowSelection?.onChange(['r2'], [row2], { type: 'single' });
     });
     expect(remoteTableProps?.rowSelection?.selectedRowKeys).toEqual(['r2']);
 
     fireEvent.click(screen.getByRole('button', { name: '确认 (1)' }));
     expect(onChange).toHaveBeenCalledWith(['r2']);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves cached cross-page rows when unvisited entries are undefined in onChange', () => {
+    const onChange = vi.fn();
+    const initialRow = { id: 'p0', name: '初始跨页权限' };
+    const page2Row = { id: 'p2', name: '第二页权限' };
+
+    render(
+      <DrawerRemoteTableSelect
+        open
+        modelName="rolePermission"
+        columns={[]}
+        returnSourceData
+        value={[initialRow]}
+        onChange={onChange}
+      />
+    );
+
+    act(() => {
+      remoteTableProps?.rowSelection?.onChange(['p0', 'p2'], [undefined, page2Row], { type: 'all' });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '确认 (2)' }));
+    expect(onChange).toHaveBeenCalledWith([initialRow, page2Row]);
   });
 });

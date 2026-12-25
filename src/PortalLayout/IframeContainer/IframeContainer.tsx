@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Button, Spin } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 import { PORTAL_LAYOUT_CONSTANTS } from '../constants';
-import './IframeContainer.less';
+import { useIframeContainerStyle } from './IframeContainer.styles';
 
 /**
  * 门户 iframe 容器组件属性
@@ -106,6 +106,7 @@ const IframeContainer: React.FC<PortalIframeContainerProps> = ({
   reloadButtonText = '重新加载',
   className,
 }) => {
+  const { hashId, cx } = useIframeContainerStyle();
   const [prevSrc, setPrevSrc] = useState(src);
   const [prevReloadToken, setPrevReloadToken] = useState(reloadToken);
   const [currentSrc, setCurrentSrc] = useState<string>(() => computeSrc(src, reloadToken));
@@ -149,7 +150,12 @@ const IframeContainer: React.FC<PortalIframeContainerProps> = ({
   if (status === 'invalid') {
     return (
       <div
-        className={`portal_iframe_container_state portal_iframe_container_error${className ? ` ${className}` : ''}`}
+        className={cx(
+          hashId,
+          'portal_iframe_container_state',
+          'portal_iframe_container_error',
+          className
+        )}
       >
         <div className="portal_iframe_container_title">{invalidTitle}</div>
         <div className="portal_iframe_container_desc">{invalidDescription}</div>
@@ -158,7 +164,7 @@ const IframeContainer: React.FC<PortalIframeContainerProps> = ({
   }
 
   return (
-    <div className={`portal_iframe_container${className ? ` ${className}` : ''}`}>
+    <div className={cx(hashId, 'portal_iframe_container', className)}>
       {status === 'loading' && (
         <div className="portal_iframe_container_loading">
           <div className="portal_iframe_container_loading_content">
@@ -168,7 +174,13 @@ const IframeContainer: React.FC<PortalIframeContainerProps> = ({
         </div>
       )}
       {status === 'timeout' && (
-        <div className="portal_iframe_container_state portal_iframe_container_timeout">
+        <div
+          className={cx(
+            hashId,
+            'portal_iframe_container_state',
+            'portal_iframe_container_timeout'
+          )}
+        >
           <div className="portal_iframe_container_title">{timeoutTitle}</div>
           <div className="portal_iframe_container_desc">{timeoutDescription}</div>
           <Button aria-label="重新加载" icon={<ReloadOutlined />} onClick={handleReload}>
@@ -179,7 +191,10 @@ const IframeContainer: React.FC<PortalIframeContainerProps> = ({
       <iframe
         title={title}
         src={currentSrc}
-        className="portal_iframe_container_frame"
+        className={cx(
+          'portal_iframe_container_frame',
+          status === 'loading' && 'portal_iframe_container_frame_loading'
+        )}
         onLoad={(event) => {
           const iframe = event.currentTarget;
           setStatus('loaded');

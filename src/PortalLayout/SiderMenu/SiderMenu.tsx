@@ -9,7 +9,7 @@ import {
   normalizeMenuType,
   renderPortalIcon,
 } from '../utils';
-import './SiderMenu.less';
+import { useSiderMenuStyle } from './SiderMenu.styles';
 
 const VISIBLE_EDGE_PADDING = 16;
 const SUBMENU_EXPAND_FALLBACK_MS = 650;
@@ -81,15 +81,16 @@ function scrollSelectedMenuIntoView(
   wrapper: HTMLElement | null,
   collapsed: boolean,
   behavior: ScrollBehavior,
-  lastScrolledTarget: number | null
+  lastScrolledTarget: number | null,
+  antPrefixCls: string
 ): ScrollMenuResult {
   if (!wrapper) {
     return { positioned: false, targetScrollTop: lastScrolledTarget };
   }
 
   const selector = collapsed
-    ? '.ant-menu-item-selected, .ant-menu-submenu-selected > .ant-menu-submenu-title'
-    : '.ant-menu-item-selected';
+    ? `.${antPrefixCls}-menu-item-selected, .${antPrefixCls}-menu-submenu-selected > .${antPrefixCls}-menu-submenu-title`
+    : `.${antPrefixCls}-menu-item-selected`;
   const selectedEl = wrapper.querySelector<HTMLElement>(selector);
   if (!selectedEl) {
     return { positioned: false, targetScrollTop: lastScrolledTarget };
@@ -228,6 +229,7 @@ const SiderMenu: React.FC<PortalSiderMenuProps> = ({
   collapsed = false,
   checkMenuPermission,
 }) => {
+  const { hashId, cx, antPrefixCls } = useSiderMenuStyle();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const hasAutoScrolledRef = useRef(false);
   const [prevMenus, setPrevMenus] = useState<PortalMenuItem[]>(menus);
@@ -291,13 +293,14 @@ const SiderMenu: React.FC<PortalSiderMenuProps> = ({
   const menuClassNames = useMemo<MenuProps['classNames']>(
     () => ({
       popup: {
-        root:
-          theme === 'dark'
-            ? 'portal_sider_menu_popup portal_sider_menu_popup_dark'
-            : 'portal_sider_menu_popup portal_sider_menu_popup_light',
+        root: cx(
+          hashId,
+          'portal_sider_menu_popup',
+          theme === 'dark' ? 'portal_sider_menu_popup_dark' : 'portal_sider_menu_popup_light'
+        ),
       },
     }),
-    [theme]
+    [cx, hashId, theme]
   );
 
   // 当前选中菜单初始化、切换或侧栏展开时，自动将不可见的选中菜单滚入可视区
@@ -325,10 +328,16 @@ const SiderMenu: React.FC<PortalSiderMenuProps> = ({
         return;
       }
       // 子菜单折叠/展开动画进行中时 scrollHeight 尚未稳定，待动画结束后再精准滚入
-      if (!force && wrapper.querySelector('.ant-motion-collapse')) {
+      if (!force && wrapper.querySelector(`.${antPrefixCls}-motion-collapse`)) {
         return;
       }
-      const result = scrollSelectedMenuIntoView(wrapper, collapsed, behavior, lastScrolledTarget);
+      const result = scrollSelectedMenuIntoView(
+        wrapper,
+        collapsed,
+        behavior,
+        lastScrolledTarget,
+        antPrefixCls
+      );
       lastScrolledTarget = result.targetScrollTop;
       if (result.positioned) {
         hasAutoScrolledRef.current = true;
@@ -391,10 +400,17 @@ const SiderMenu: React.FC<PortalSiderMenuProps> = ({
     windowEndTimer = setTimeout(stopListening, SUBMENU_LISTEN_WINDOW_MS);
 
     return stopListening;
-  }, [currentMenuId, menus, collapsed]);
+  }, [antPrefixCls, currentMenuId, menus, collapsed]);
 
   return (
-    <div ref={wrapperRef} className="portal_sider_menu_wrapper">
+    <div
+      ref={wrapperRef}
+      className={cx(
+        hashId,
+        'portal_sider_menu_wrapper',
+        collapsed && 'portal_sider_menu_collapsed'
+      )}
+    >
       <Menu
         theme={theme}
         className={menuClassName}

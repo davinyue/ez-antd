@@ -1,5 +1,5 @@
 import { CloseOutlined } from '@ant-design/icons';
-import './ActiveFilterBar.less';
+import { useActiveFilterBarStyle } from './ActiveFilterBar.styles';
 
 /** 单个已生效的筛选条件标签 */
 export interface ActiveFilterChip {
@@ -31,13 +31,14 @@ export interface ActiveFilterBarProps {
  */
 function ActiveFilterBar(props: ActiveFilterBarProps) {
   const { chips, disabled, onRemove, onClearAll } = props;
+  const { hashId, cx } = useActiveFilterBarStyle();
 
   if (chips.length === 0) {
     return null;
   }
 
   return (
-    <div className='ez-active-filter-bar'>
+    <div className={cx('ez-active-filter-bar', hashId)}>
       <span className='ez-active-filter-bar__label'>当前筛选：</span>
       <div className='ez-active-filter-bar__chips'>
         {chips.map(chip => (

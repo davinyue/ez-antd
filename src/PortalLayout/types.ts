@@ -1,10 +1,31 @@
 import type React from 'react';
 import type { MenuProps } from 'antd';
+import type {
+  LayoutTheme,
+  LayoutThemeColorPreset,
+  LayoutThemeConfig,
+  LayoutThemeMode,
+} from '../ThemeSwitcher';
 
 /**
- * 门户主题类型
+ * 门户侧边栏主题风格类型（复用公共 LayoutTheme）
  */
-export type PortalTheme = 'light' | 'dark';
+export type PortalTheme = LayoutTheme;
+
+/**
+ * 门户全局外观模式类型（复用公共 LayoutThemeMode）
+ */
+export type PortalThemeMode = LayoutThemeMode;
+
+/**
+ * 门户全局主色预设项（复用公共 LayoutThemeColorPreset）
+ */
+export type PortalThemeColorPreset = LayoutThemeColorPreset;
+
+/**
+ * 门户全功能主题配置（复用公共 LayoutThemeConfig）
+ */
+export type PortalThemeConfig = LayoutThemeConfig;
 
 /**
  * 门户菜单打开方式
@@ -184,7 +205,15 @@ export interface PortalTabRenderHelpers {
 }
 
 /**
- * 悬浮页签操作项配置
+ * 门户页签快捷操作菜单展示位置
+ * - `'header'`：固定在顶部页签栏右侧末端（默认，零遮挡内容区）
+ * - `'float'`：悬浮在页面右侧中部（兼容旧版样式）
+ * - `'none'`：隐藏页签快捷操作入口
+ */
+export type PortalTabActionPlacement = 'header' | 'float' | 'none';
+
+/**
+ * 页签快捷操作项配置
  */
 export interface PortalTabActionItem {
   /** 操作唯一标识 */
@@ -258,8 +287,12 @@ export interface PortalLayoutRef {
   setActiveSystem: (systemId: string) => void;
   /** 设置侧边栏收起状态 */
   setCollapsed: (collapsed: boolean) => void;
-  /** 设置布局主题 */
+  /** 设置侧边栏主题风格（向后兼容旧版 theme API） */
   setTheme: (theme: PortalTheme) => void;
+  /** 局部更新门户全功能主题配置 */
+  setThemeConfig: (patch: Partial<PortalThemeConfig>) => void;
+  /** 获取当前生效的门户全功能主题配置 */
+  getThemeConfig: () => Required<PortalThemeConfig>;
   /** 获取当前全部页签列表 */
   getTabs: () => PortalTabItem[];
   /** 获取当前激活页签 key */
@@ -294,17 +327,39 @@ export interface PortalLayoutProps extends PortalHeaderMenuProps {
   headerLeftExtra?: React.ReactNode;
   /** 自定义渲染头部右侧区域 */
   headerRightRender?: (defaultNode: React.ReactNode) => React.ReactNode;
-  /** 受控主题 */
+  /** 受控明暗主题（向后兼容旧 API，优先级低于 themeConfig.mode / themeConfig.siderTheme） */
   theme?: PortalTheme;
-  /** 非受控默认主题 */
+  /** 非受控默认明暗主题（向后兼容旧 API） */
   defaultTheme?: PortalTheme;
-  /** 主题切换回调 */
+  /** 侧边栏主题切换回调（向后兼容） */
   onThemeChange?: (theme: PortalTheme) => void;
-  /** 是否显示主题切换按钮 */
+  /** 受控全功能主题配置（外观模式、侧栏风格、全局主色、紧凑密度、圆角） */
+  themeConfig?: PortalThemeConfig;
+  /** 非受控默认全功能主题配置 */
+  defaultThemeConfig?: PortalThemeConfig;
+  /** 全功能主题配置变更回调 */
+  onThemeConfigChange?: (config: Required<PortalThemeConfig>) => void;
+  /** 是否由 PortalLayout 内部包裹 Ant Design ConfigProvider 自动应用主题，默认 true；仅在显式配置或用户交互后生效，不覆盖外部既有主题 */
+  applyThemeToProvider?: boolean;
+  /** 是否将非受控主题切换结果自动持久化至 localStorage 并在页面刷新后自动恢复（复用 themeStorageKey），默认 true；局部沙箱预览可设为 false */
+  persistTheme?: boolean;
+  /** 是否将门户当前主题自动同步至同域 iframe 子应用（localStorage + 同源 postMessage 双通道），默认 true；局部沙箱预览或业务自管广播时可设为 false */
+  syncThemeToIframe?: boolean;
+  /** 同域主题同步共享 localStorage key 与 postMessage 通道标识，默认 EZ_THEME_SYNC_STORAGE_KEY */
+  themeStorageKey?: string;
+  /** 自定义主题切换器外露主色预设色板 */
+  themeColorPresets?: readonly PortalThemeColorPreset[];
+  /** 自定义主题切换器圆角选项（px） */
+  themeRadiusOptions?: readonly number[];
+  /** 是否在展开面板内允许自定义取色，默认 true */
+  allowCustomPrimaryColor?: boolean;
+  /** 主题切换器展开面板标题，默认 '外观与主题' */
+  themeSwitchTitle?: React.ReactNode;
+  /** 是否显示主题切换器，默认 true */
   showThemeSwitch?: boolean;
-  /** 深色模式提示文案 */
+  /** 深色模式提示文案（向后兼容保留） */
   darkModeLabel?: React.ReactNode;
-  /** 浅色模式提示文案 */
+  /** 浅色模式提示文案（向后兼容保留） */
   lightModeLabel?: React.ReactNode;
   /** 受控侧边栏折叠状态 */
   collapsed?: boolean;
@@ -338,9 +393,11 @@ export interface PortalLayoutProps extends PortalHeaderMenuProps {
   restorePersistedTabs?: boolean;
   /** 是否展示顶部页签栏，默认 true */
   showTopTabBar?: boolean;
-  /** 是否展示右侧悬浮页签操作按钮，默认 true */
+  /** 页签快捷操作入口展示位置，默认 `'header'`（位于顶部页签栏右端，不遮挡内容区） */
+  tabActionPlacement?: PortalTabActionPlacement;
+  /** 是否展示页签快捷操作入口（向后兼容旧属性，传入 false 且未指定 tabActionPlacement 时隐藏），默认 true */
   showTabActionFloat?: boolean;
-  /** 额外的悬浮页签操作项 */
+  /** 额外的页签快捷操作项 */
   extraTabActions?: PortalTabActionItem[];
   /** iframe 加载超时时间（毫秒） */
   iframeTimeoutMs?: number;

@@ -1,4 +1,4 @@
-import { useSelector, useDispatch } from 'react-redux';
+import { shallowEqual, useDispatch, useSelector } from 'react-redux';
 import type { Dispatch } from 'redux';
 import React from 'react';
 
@@ -46,9 +46,9 @@ export default function withRedux<TState extends object = object, TRootState = a
     SourceComponent: React.ComponentType<P>
   ): React.ComponentType<Omit<P, keyof (TState & WithReduxProps)>> {
     return function WithReduxComponent(props: Omit<P, keyof (TState & WithReduxProps)>) {
-      let reduxState = useSelector(selector) as TState;
+      let reduxState = useSelector(selector, shallowEqual) as TState;
       if (!reduxState) {
-        reduxState = {} as TState;
+        reduxState = defaultState;
       }
       const dispatch = useDispatch();
       return (

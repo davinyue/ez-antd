@@ -12,11 +12,15 @@ import {
   ExclamationCircleOutlined
 } from '@ant-design/icons';
 import {
-  hasAuthPermission,
-  hasFeaturePointPermission,
-  type EzAntdConfig
+  evaluateAccess,
+  type EzAntdConfig,
 } from '../ConfigProvider';
+import {
+  resolveInspectVisualState,
+  type FeaturePointInspectVisualState,
+} from '../FeaturePointInspect';
 import type { ActionButtonProps } from './ActionButton';
+import type { EzAppFeedback } from '../theme';
 
 /**
  * 表格操作类型
@@ -82,6 +86,10 @@ export interface ResolvedTableAction {
   danger: boolean;
   /** 是否禁用 */
   disabled: boolean;
+  /** 功能点编码（当配置了 featurePointCode 时透传供巡检探针绑定） */
+  featurePointCode?: string;
+  /** 巡检态下的视觉状态 */
+  inspectState?: FeaturePointInspectVisualState;
   /** 二次确认配置 */
   confirm?: ActionButtonProps['confirm'];
   /** 点击回调 */
@@ -192,22 +200,33 @@ export function isTableActionVisible(
   }
 
   if (action.featurePointCode) {
-    return hasFeaturePointPermission(action.featurePointCode, config);
+    return evaluateAccess(
+      { type: 'featurePoint', code: action.featurePointCode },
+      config,
+    ).allowed;
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- 兼容旧版 permission/role/requireAuth 属性
+  const legacyPermission = action.permission;
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- 兼容旧版 permission/role/requireAuth 属性
+  const legacyRole = action.role;
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- 兼容旧版 permission/role/requireAuth 属性
+  const legacyRequireAuth = action.requireAuth;
+
   if (
-    action.permission !== undefined ||
-    action.role !== undefined ||
-    (action.requireAuth !== undefined && action.requireAuth !== true)
+    legacyPermission !== undefined ||
+    legacyRole !== undefined ||
+    (legacyRequireAuth !== undefined && legacyRequireAuth !== true)
   ) {
-    return hasAuthPermission(
+    return evaluateAccess(
       {
-        permission: action.permission,
-        role: action.role,
-        requireAuth: action.requireAuth
+        type: 'auth',
+        permission: legacyPermission,
+        role: legacyRole,
+        requireAuth: legacyRequireAuth,
       },
-      config
-    );
+      config,
+    ).allowed;
   }
 
   return true;
@@ -219,17 +238,65 @@ export function isTableActionVisible(
  *
  * @param actions 原始操作配置列表
  * @param config 全局配置对象
+ * @param options 解析可选项（如巡检态下保留无权限功能点项）
  * @returns 解析后的可见操作列表
  */
 export function resolveTableActions(
   actions: ActionConfig[],
-  config: EzAntdConfig
+  config: EzAntdConfig,
+  options?: {
+    /** 巡检模式下是否保留无权限的功能点操作项用于高亮展示 */
+    includeDeniedFeaturePoints?: boolean;
+  },
 ): ResolvedTableAction[] {
   const resolved: ResolvedTableAction[] = [];
 
   actions.forEach((action, index) => {
-    if (!isTableActionVisible(action, config)) {
+    if (action.isShow !== undefined && !action.isShow) {
       return;
+    }
+
+    let featurePointCode: string | undefined;
+    let inspectState: FeaturePointInspectVisualState | undefined;
+
+    if (action.featurePointCode) {
+      const evaluation = evaluateAccess(
+        { type: 'featurePoint', code: action.featurePointCode },
+        config,
+        { skipInspectRecord: true },
+      );
+      if (!evaluation.allowed && !options?.includeDeniedFeaturePoints) {
+        return;
+      }
+      featurePointCode = action.featurePointCode;
+      inspectState = resolveInspectVisualState(evaluation);
+    } else {
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- 兼容旧版 permission/role/requireAuth 属性
+      const legacyPermission = action.permission;
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- 兼容旧版 permission/role/requireAuth 属性
+      const legacyRole = action.role;
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- 兼容旧版 permission/role/requireAuth 属性
+      const legacyRequireAuth = action.requireAuth;
+
+      if (
+        legacyPermission !== undefined ||
+        legacyRole !== undefined ||
+        (legacyRequireAuth !== undefined && legacyRequireAuth !== true)
+      ) {
+        if (
+          !evaluateAccess(
+            {
+              type: 'auth',
+              permission: legacyPermission,
+              role: legacyRole,
+              requireAuth: legacyRequireAuth,
+            },
+            config,
+          ).allowed
+        ) {
+          return;
+        }
+      }
     }
 
     const preset = PRESET_ACTIONS[action.type];
@@ -259,6 +326,7 @@ export function resolveTableActions(
       className: finalClassName,
       danger,
       disabled: Boolean(action.disabled),
+      ...(featurePointCode ? { featurePointCode, inspectState } : {}),
       confirm: action.confirm,
       onClick: action.onClick
     });
@@ -373,20 +441,25 @@ export function calculateAdaptiveInlineCount(
  *
  * @param action 操作执行所需的配置片段
  * @param record 当前行记录数据
+ * @param feedback 可选动态主题反馈 API 集合，未传时回退静态 Modal 与 message
  */
 export async function executeTableAction(
   action: Pick<ActionButtonProps, 'disabled' | 'confirm' | 'onClick'>,
-  record?: any
+  record?: any,
+  feedback?: Pick<EzAppFeedback, 'message' | 'modal'>
 ): Promise<void> {
   if (action.disabled) {
     return;
   }
 
+  const modalApi = feedback?.modal ?? Modal;
+  const messageApi = feedback?.message ?? message;
+
   // 如果需要确认
   if (action.confirm) {
     const confirmConfig = typeof action.confirm === 'boolean' ? {} : action.confirm;
 
-    Modal.confirm({
+    modalApi.confirm({
       title: confirmConfig.title || '确认操作?',
       icon: React.createElement(ExclamationCircleOutlined),
       content: confirmConfig.content || '请确认是否继续',
@@ -398,7 +471,7 @@ export async function executeTableAction(
           await action.onClick(record);
         } catch (error) {
           console.error('操作失败:', error);
-          message.error('操作失败');
+          messageApi.error('操作失败');
         }
       }
     });
@@ -410,6 +483,6 @@ export async function executeTableAction(
     await action.onClick(record);
   } catch (error) {
     console.error('操作失败:', error);
-    message.error('操作失败');
+    messageApi.error('操作失败');
   }
 }

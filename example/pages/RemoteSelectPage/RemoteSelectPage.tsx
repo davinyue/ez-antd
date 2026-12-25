@@ -136,7 +136,7 @@ const RemoteSelectPage: React.FC = () => {
                   style={{ width: '100%' }}
                   labelBuilder={(item: { name: string; code: string; description?: string }) => (
                     <Space size={8}>
-                      <Tag color="blue">{item.code}</Tag>
+                      <Tag color="processing">{item.code}</Tag>
                       <span>{item.name}</span>
                       <Text type="secondary" style={{ fontSize: 12 }}>
                         {item.description}

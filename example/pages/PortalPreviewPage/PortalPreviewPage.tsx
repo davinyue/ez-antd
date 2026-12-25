@@ -55,6 +55,7 @@ import {
   type PortalTabItem,
   type PortalTabRenderHelpers,
   type PortalTheme,
+  type PortalThemeConfig,
 } from 'ez-react-antd';
 import { useExampleDemo } from '../../context/ExampleDemoContext';
 import './PortalPreviewPage.less';
@@ -64,7 +65,13 @@ const { Paragraph, Text, Title } = Typography;
 export interface PortalPreviewPageProps {
   /** 'shell' 表示作为整个示例中心的主菜单导航壳运行；'preview' 表示独立预览页 */
   mode?: 'shell' | 'preview';
-  /** 切换回 AdminLayout 外壳回调（shell 模式下使用） */
+  /** 当前操作系统是否为暗色偏好（用于 mode='system' 下控制面板回显） */
+  systemDark?: boolean;
+  /** 受控全局主题配置（用于双向同步示例应用外层 ConfigProvider 与 iframe 子页） */
+  portalThemeConfig?: PortalThemeConfig;
+  /** 全局主题配置变更回调 */
+  onPortalThemeConfigChange?: (nextConfig: Required<PortalThemeConfig>) => void;
+  /** 切换回 AppLayout 外壳回调（shell 模式下使用） */
   onSwitchToAdminShell?: () => void;
 }
 
@@ -88,7 +95,7 @@ const CustomWorkspaceContent: React.FC<CustomWorkspaceContentProps> = ({ tab, he
       <Card
         title={
           <Space size={8}>
-            <ThunderboltOutlined style={{ color: '#4c6fff' }} />
+            <ThunderboltOutlined style={{ color: 'var(--example-primary, #1677ff)' }} />
             <span>自定义 React 保活页签（openType: &apos;custom&apos;）</span>
           </Space>
         }
@@ -111,16 +118,25 @@ const CustomWorkspaceContent: React.FC<CustomWorkspaceContentProps> = ({ tab, he
             description="PortalLayout 内部使用 Tabs destroyOnHidden={false}。切换到其他 iframe 页签再切回，下方计数器状态会自动保留；点击「刷新当前页签」会递增 refreshVersion 并重新挂载此组件。"
           />
 
-          <Descriptions bordered size="small" column={2}>
-            <Descriptions.Item label="页签 Key">{tab.key}</Descriptions.Item>
-            <Descriptions.Item label="菜单路径">{tab.menu?.path || '-'}</Descriptions.Item>
-            <Descriptions.Item label="刷新版本号（refreshVersion）">
-              <Tag color="blue">{tab.refreshVersion ?? 0}</Tag>
-            </Descriptions.Item>
-            <Descriptions.Item label="打开方式">
-              <Tag color="purple">{tab.menu?.openType || 'custom'}</Tag>
-            </Descriptions.Item>
-          </Descriptions>
+          <Descriptions
+            bordered
+            size="small"
+            column={2}
+            items={[
+              { key: 'tabKey', label: '页签 Key', children: tab.key },
+              { key: 'menuPath', label: '菜单路径', children: tab.menu?.path || '-' },
+              {
+                key: 'refreshVersion',
+                label: '刷新版本号（refreshVersion）',
+                children: <Tag color="processing">{tab.refreshVersion ?? 0}</Tag>,
+              },
+              {
+                key: 'openType',
+                label: '打开方式',
+                children: <Tag color="purple">{tab.menu?.openType || 'custom'}</Tag>,
+              },
+            ]}
+          />
 
           <Card size="small" title="本地交互状态计数器（切换页签不丢失）">
             <Space size={12} wrap>
@@ -175,25 +191,40 @@ const DynamicSecurityTab: React.FC<DynamicSecurityTabProps> = ({
             title="命令式动态页签示例"
             description="该页签不依赖左侧菜单树节点，而是通过 PortalLayoutRef.openTab / context.openTab 动态注入自定义 React 内容。"
           />
-          <Descriptions bordered size="small" column={1}>
-            <Descriptions.Item label="登录态">
-              {auth.isAuthenticated ? <Tag color="success">已认证</Tag> : <Tag color="error">未登录</Tag>}
-            </Descriptions.Item>
-            <Descriptions.Item label="当前角色">
-              {auth.roles.map((role) => (
-                <Tag key={role} color="blue">
-                  {role}
-                </Tag>
-              ))}
-            </Descriptions.Item>
-            <Descriptions.Item label="admin:panel 权限">
-              {auth.permissions.includes('admin:panel') ? (
-                <Tag color="green">已授权（可见管理员专属菜单）</Tag>
-              ) : (
-                <Tag color="orange">未授权（管理员专属菜单已过滤）</Tag>
-              )}
-            </Descriptions.Item>
-          </Descriptions>
+          <Descriptions
+            bordered
+            size="small"
+            column={1}
+            items={[
+              {
+                key: 'authState',
+                label: '登录态',
+                children: auth.isAuthenticated ? (
+                  <Tag color="success">已认证</Tag>
+                ) : (
+                  <Tag color="error">未登录</Tag>
+                ),
+              },
+              {
+                key: 'roles',
+                label: '当前角色',
+                children: auth.roles.map((role) => (
+                  <Tag key={role} color="processing">
+                    {role}
+                  </Tag>
+                )),
+              },
+              {
+                key: 'adminPanelPerm',
+                label: 'admin:panel 权限',
+                children: auth.permissions.includes('admin:panel') ? (
+                  <Tag color="green">已授权（可见管理员专属菜单）</Tag>
+                ) : (
+                  <Tag color="orange">未授权（管理员专属菜单已过滤）</Tag>
+                ),
+              },
+            ]}
+          />
           <Space wrap>
             <Button type="primary" onClick={() => setScanCount((c) => c + 1)}>
               执行安全巡检（已完成 {scanCount} 次）
@@ -295,8 +326,8 @@ const PORTAL_MENUS: PortalMenuItem[] = [
         children: [
           {
             id: 'layout-admin',
-            title: 'AdminLayout 后台布局',
-            path: '/layout/admin-layout',
+            title: 'AppLayout 应用布局',
+            path: '/layout/app-layout',
             icon: 'antd$LayoutOutlined',
             type: 'menu',
             openType: 'iframe',
@@ -573,6 +604,9 @@ function findMenuIdByPath(menus: PortalMenuItem[], pathname: string): string | u
  */
 const PortalPreviewPage: React.FC<PortalPreviewPageProps> = ({
   mode = 'preview',
+  systemDark = false,
+  portalThemeConfig,
+  onPortalThemeConfigChange,
   onSwitchToAdminShell,
 }) => {
   const navigate = useNavigate();
@@ -584,7 +618,7 @@ const PortalPreviewPage: React.FC<PortalPreviewPageProps> = ({
   const [messageApi, contextHolder] = message.useMessage();
 
   const [theme, setTheme] = useState<PortalTheme>(() =>
-    searchParams.get('theme') === 'light' ? 'light' : 'dark'
+    searchParams.get('theme') === 'dark' ? 'dark' : 'light'
   );
   const [enableSystemSwitch, setEnableSystemSwitch] = useState(true);
   const [showTopTabBar, setShowTopTabBar] = useState(true);
@@ -668,7 +702,7 @@ const PortalPreviewPage: React.FC<PortalPreviewPageProps> = ({
     if (mode === 'shell' && !isEmbedded && onSwitchToAdminShell) {
       items.push({
         key: 'switch-admin-shell',
-        label: '切换 AdminLayout 外壳',
+        label: '切换 AppLayout 外壳',
         icon: <SwapOutlined />,
       });
     }
@@ -679,13 +713,29 @@ const PortalPreviewPage: React.FC<PortalPreviewPageProps> = ({
     () => (
       <div className="portal-preview-page__controls">
         <div className="portal-preview-page__control-row">
-          <span className="portal-preview-page__control-label">主题模式（theme）</span>
+          <span className="portal-preview-page__control-label">外观主题（浅色/暗黑同步左侧菜单）</span>
           <Segmented<PortalTheme>
             size="small"
-            value={theme}
+            value={
+              portalThemeConfig
+                ? portalThemeConfig.mode === 'dark'
+                  || (portalThemeConfig.mode === 'system' && systemDark)
+                  ? 'dark'
+                  : 'light'
+                : theme
+            }
             onChange={(val) => {
               setTheme(val);
-              appendLog('control:theme', `受控切换 theme -> ${val}`);
+              if (portalThemeConfig && onPortalThemeConfigChange) {
+                onPortalThemeConfigChange({
+                  mode: val,
+                  siderTheme: val,
+                  colorPrimary: portalThemeConfig.colorPrimary ?? '#1677ff',
+                  compact: portalThemeConfig.compact ?? false,
+                  borderRadius: portalThemeConfig.borderRadius ?? 6,
+                });
+              }
+              appendLog('control:theme', `受控切换外观主题 -> ${val}`);
             }}
             options={[
               { label: '深色 Dark', value: 'dark' },
@@ -771,10 +821,13 @@ const PortalPreviewPage: React.FC<PortalPreviewPageProps> = ({
       enableSystemSwitch,
       homeClosable,
       isAdminRole,
+      onPortalThemeConfigChange,
       persistTabs,
+      portalThemeConfig,
       showTabActionFloat,
       showThemeSwitch,
       showTopTabBar,
+      systemDark,
       theme,
     ]
   );
@@ -849,7 +902,7 @@ const PortalPreviewPage: React.FC<PortalPreviewPageProps> = ({
             {logs.map((item) => (
               <div key={item.id} className="portal-preview-page__log-item">
                 <span className="portal-preview-page__log-time">{item.time}</span>
-                <Tag color="blue">{item.event}</Tag>
+                <Tag color="processing">{item.event}</Tag>
                 <span className="portal-preview-page__log-detail">{item.detail}</span>
               </div>
             ))}
@@ -865,8 +918,8 @@ const PortalPreviewPage: React.FC<PortalPreviewPageProps> = ({
       const quickLaunchItems = [
         {
           key: 'layout-admin',
-          title: 'AdminLayout 后台布局',
-          desc: '查看单应用后台外壳配置、菜单权限过滤以及 iframe 自动去壳协同机制。',
+          title: 'AppLayout 应用布局',
+          desc: '查看单应用外壳配置、菜单权限过滤以及 iframe 自动去壳协同机制。',
           tag: '基础与布局',
           color: 'blue',
           icon: <LayoutOutlined style={{ color: '#2563eb' }} />,
@@ -1044,7 +1097,7 @@ const PortalPreviewPage: React.FC<PortalPreviewPageProps> = ({
                     icon={<SwapOutlined />}
                     onClick={onSwitchToAdminShell}
                   >
-                    切换 AdminLayout 外壳
+                    切换 AppLayout 外壳
                   </Button>
                 )}
                 <Button
@@ -1099,7 +1152,7 @@ const PortalPreviewPage: React.FC<PortalPreviewPageProps> = ({
                     <Space size={8}>
                       <ApiOutlined />
                       <span>实时事件回调日志（最新 12 条）</span>
-                      <Badge count={logs.length} color="#4c6fff" />
+                      <Badge count={logs.length} color="var(--example-primary, #1677ff)" />
                     </Space>
                   }
                   extra={
@@ -1152,9 +1205,9 @@ const PortalPreviewPage: React.FC<PortalPreviewPageProps> = ({
             <Card
               title={
                 <Space size={8}>
-                  <AppstoreOutlined style={{ color: '#4c6fff' }} />
+                  <AppstoreOutlined style={{ color: 'var(--example-primary, #1677ff)' }} />
                   <span>{tab.titleText || tab.key}</span>
-                  <Tag color="blue">40 项长列表演示</Tag>
+                  <Tag color="processing">40 项长列表演示</Tag>
                 </Space>
               }
               extra={
@@ -1168,16 +1221,25 @@ const PortalPreviewPage: React.FC<PortalPreviewPageProps> = ({
                 </Space>
               }
             >
-              <Descriptions bordered size="small" column={2}>
-                <Descriptions.Item label="菜单 ID">{tab.key}</Descriptions.Item>
-                <Descriptions.Item label="演示路径">{tab.menu?.path || '-'}</Descriptions.Item>
-                <Descriptions.Item label="打开方式">
-                  <Tag color="purple">{tab.menu?.openType || 'custom'}</Tag>
-                </Descriptions.Item>
-                <Descriptions.Item label="刷新次数">
-                  <Tag color="geekblue">{tab.refreshVersion ?? 0}</Tag>
-                </Descriptions.Item>
-              </Descriptions>
+              <Descriptions
+                bordered
+                size="small"
+                column={2}
+                items={[
+                  { key: 'menuId', label: '菜单 ID', children: tab.key },
+                  { key: 'demoPath', label: '演示路径', children: tab.menu?.path || '-' },
+                  {
+                    key: 'openType',
+                    label: '打开方式',
+                    children: <Tag color="purple">{tab.menu?.openType || 'custom'}</Tag>,
+                  },
+                  {
+                    key: 'refreshCount',
+                    label: '刷新次数',
+                    children: <Tag color="geekblue">{tab.refreshVersion ?? 0}</Tag>,
+                  },
+                ]}
+              />
             </Card>
           </div>
         );
@@ -1204,7 +1266,7 @@ const PortalPreviewPage: React.FC<PortalPreviewPageProps> = ({
           icon={<SwapOutlined />}
           onClick={onSwitchToAdminShell}
         >
-          切换 AdminLayout 外壳
+          切换 AppLayout 外壳
         </Button>
       )}
       {mode === 'preview' && !isEmbedded && (
@@ -1228,10 +1290,22 @@ const PortalPreviewPage: React.FC<PortalPreviewPageProps> = ({
         menus={PORTAL_MENUS}
         initialMenuId={initialMenuId}
         initialMenuParam={queryMenuParam}
-        theme={theme}
+        theme={portalThemeConfig ? undefined : theme}
+        themeConfig={portalThemeConfig}
+        applyThemeToProvider={!portalThemeConfig}
+        persistTheme={false}
+        syncThemeToIframe={Boolean(portalThemeConfig)}
         onThemeChange={(nextTheme) => {
           setTheme(nextTheme);
           appendLog('onThemeChange', `theme=${nextTheme}`);
+        }}
+        onThemeConfigChange={(nextConfig) => {
+          setTheme(nextConfig.siderTheme);
+          onPortalThemeConfigChange?.(nextConfig);
+          appendLog(
+            'onThemeConfigChange',
+            `mode=${nextConfig.mode}, sider=${nextConfig.siderTheme}, primary=${nextConfig.colorPrimary}, compact=${String(nextConfig.compact)}, radius=${nextConfig.borderRadius}`
+          );
         }}
         enableSystemSwitch={enableSystemSwitch}
         showTopTabBar={showTopTabBar}
@@ -1358,7 +1432,7 @@ const PortalPreviewPage: React.FC<PortalPreviewPageProps> = ({
               <Space size={8}>
                 <SafetyCertificateOutlined />
                 <span>实时事件日志（最新 12 条）</span>
-                <Badge count={logs.length} color="#4c6fff" />
+                <Badge count={logs.length} color="var(--example-primary, #1677ff)" />
               </Space>
             }
             extra={

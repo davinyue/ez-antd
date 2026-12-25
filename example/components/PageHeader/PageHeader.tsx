@@ -34,7 +34,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
           {components.length > 0 && (
             <Space size={[6, 6]} wrap>
               {components.map((name) => (
-                <Tag key={name} color="blue">
+                <Tag key={name} color="processing">
                   {name}
                 </Tag>
               ))}

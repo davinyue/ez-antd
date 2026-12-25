@@ -59,7 +59,7 @@ const IconAndUploadPage: React.FC = () => {
             </Form>
             <div className="icon-upload-page__icon-result">
               <Text type="secondary">选中编码：</Text>
-              <Tag color="blue">{selectedIcon || '未选择'}</Tag>
+              <Tag color="processing">{selectedIcon || '未选择'}</Tag>
               {selectedIcon && (
                 <span className="icon-upload-page__icon-preview">
                   <IconShow iconValue={selectedIcon} style={{ fontSize: 24, width: 24, height: 24 }} />

@@ -17,7 +17,7 @@ const RedirectSandboxInner: React.FC = () => {
     <div className="routing-page__sandbox">
       <div className="routing-page__url-bar">
         <Text type="secondary">当前地址：</Text>
-        <Tag color="blue">
+        <Tag color="processing">
           {location.pathname}
           {location.search}
         </Tag>

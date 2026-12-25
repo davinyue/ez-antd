@@ -1,8 +1,10 @@
 import React from 'react';
-import { hasAuthPermission, useConfig } from '../ConfigProvider';
+import { evaluateAccess, useConfig } from '../ConfigProvider';
 
 /**
  * 权限控制组件属性接口
+ *
+ * @deprecated 请改用 FeaturePoint 组件进行基于功能点编码的权限控制
  */
 export interface AuthProps {
   /** 需要验证的权限,支持单个权限或权限数组 */
@@ -18,41 +20,20 @@ export interface AuthProps {
 /**
  * 权限控制组件
  * 用于根据用户的登录状态、权限和角色来控制子组件的显示
- * 
- * @example
- * // 验证权限
- * <Auth permission="user:edit">
- *   <Button>编辑用户</Button>
- * </Auth>
- * 
- * @example
- * // 验证角色
- * <Auth role="admin">
- *   <Button>管理员功能</Button>
- * </Auth>
- * 
- * @example
- * // 同时验证权限和角色
- * <Auth permission="user:delete" role={['admin', 'manager']}>
- *   <Button>删除用户</Button>
- * </Auth>
- * 
- * @example
- * // 只验证登录状态
- * <Auth requireAuth={true}>
- *   <UserProfile />
- * </Auth>
+ *
+ * @deprecated 请改用 FeaturePoint 组件进行基于功能点编码的权限控制
  */
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- 保留旧版 Auth 组件对外接口兼容
 const Auth: React.FC<AuthProps> = ({
   permission,
   role,
   requireAuth = true,
-  children
+  children,
 }) => {
   const config = useConfig();
 
   // 使用统一的认证与权限判断函数
-  if (!hasAuthPermission({ permission, role, requireAuth }, config)) {
+  if (!evaluateAccess({ type: 'auth', permission, role, requireAuth }, config).allowed) {
     return null;
   }
 
@@ -60,4 +41,5 @@ const Auth: React.FC<AuthProps> = ({
   return <>{children}</>;
 };
 
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- 保留旧版 Auth 组件默认导出兼容
 export default Auth;

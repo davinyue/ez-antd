@@ -6,21 +6,25 @@ import SiderMenu from './SiderMenu';
 
 let capturedMenuProps: MenuProps | undefined;
 
-vi.mock('antd', () => ({
-  Menu: (props: MenuProps) => {
-    capturedMenuProps = props;
-    const selectedKey = props.selectedKeys?.[0];
-    return (
-      <div data-testid="portal-sider-menu" className={props.className}>
-        {selectedKey ? (
-          <div className="ant-menu-item ant-menu-item-selected" data-menu-id={selectedKey}>
-            {selectedKey}
-          </div>
-        ) : null}
-      </div>
-    );
-  },
-}));
+vi.mock('antd', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('antd')>();
+  return {
+    ...actual,
+    Menu: (props: MenuProps) => {
+      capturedMenuProps = props;
+      const selectedKey = props.selectedKeys?.[0];
+      return (
+        <div data-testid="portal-sider-menu" className={props.className}>
+          {selectedKey ? (
+            <div className="ant-menu-item ant-menu-item-selected" data-menu-id={selectedKey}>
+              {selectedKey}
+            </div>
+          ) : null}
+        </div>
+      );
+    },
+  };
+});
 
 describe('PortalLayout SiderMenu', () => {
   beforeEach(() => {
@@ -172,11 +176,12 @@ describe('PortalLayout SiderMenu', () => {
     // 窗口拉大恢复展开态时，应自动恢复当前选中菜单的父级展开链而非停留在空数组
     rerender(<SiderMenu menus={menus} currentMenuId="m2" collapsed={false} />);
     expect(capturedMenuProps?.openKeys).toEqual(['g2']);
-    expect(capturedMenuProps?.classNames).toEqual({
-      popup: {
-        root: 'portal_sider_menu_popup portal_sider_menu_popup_dark',
-      },
-    });
+    const popupRoot = (
+      capturedMenuProps?.classNames as { popup?: { root?: string } } | undefined
+    )?.popup?.root ?? '';
+    expect(popupRoot.split(/\s+/)).toEqual(
+      expect.arrayContaining(['portal_sider_menu_popup', 'portal_sider_menu_popup_dark'])
+    );
     expect(capturedMenuProps?.builtinPlacements?.rightTop?.overflow).toEqual(
       expect.objectContaining({ adjustY: 1, shiftY: true })
     );

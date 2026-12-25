@@ -1,15 +1,35 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import dts from 'vite-plugin-dts';
 import { resolve } from 'path';
 
 import { libInjectCss } from 'vite-plugin-lib-inject-css';
 
+/**
+ * 保持 package.json 中 `./style.css -> ./dist/index.css` 导出路径的向后兼容：
+ * 全量迁移至 @ant-design/cssinjs 后，若构建未产出独立 CSS 文件，则输出轻量占位文件。
+ */
+function emitCompatStyleCss(): Plugin {
+  return {
+    name: 'ez-emit-compat-style-css',
+    generateBundle(_options, bundle) {
+      if (!bundle['index.css']) {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'index.css',
+          source: '/* ez-react-antd styles are dynamically injected at runtime via @ant-design/cssinjs */\n',
+        });
+      }
+    },
+  };
+}
+
 const externalPackages = [
   'react',
   'react-dom',
   'redux',
   'antd',
+  '@ant-design/cssinjs',
   '@ant-design/icons',
   'react-redux',
   'react-router',
@@ -31,6 +51,7 @@ export default defineConfig({
       jsxRuntime: 'automatic',
     }),
     libInjectCss(),
+    emitCompatStyleCss(),
     dts({
       insertTypesEntry: true,
       outDirs: 'dist',

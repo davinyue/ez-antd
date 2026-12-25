@@ -10,12 +10,13 @@ import {
   type TableColumnsType,
   type TableProps,
 } from 'antd';
-import { connect } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { Dispatch } from 'redux';
 import { PayloadAction } from '../types';
 import compare from '../utils/compare';
 import Grid from '../Grid';
-import './index.less';
+import { joinClassNames } from '../theme';
+import { useRemoteTableStyle } from './RemoteTable.styles';
 
 /**
  * 远程数据表格组件属性接口
@@ -74,6 +75,16 @@ export interface RemoteTableState {
 }
 
 /**
+ * 远程数据表格组件内部属性（含主题作用域与动态前缀）
+ */
+interface RemoteTableInternalProps extends RemoteTableProp {
+  /** 主题样式作用域类名 */
+  styleHashId?: string;
+  /** Ant Design 动态类名前缀 */
+  antPrefixCls?: string;
+}
+
+/**
  * 远程数据表格组件
  * 从远程 API 加载分页数据，支持响应式布局
  * 移动端显示为卡片列表，桌面端显示为表格
@@ -86,7 +97,7 @@ export interface RemoteTableState {
  *   queryParam={{ status: 'active' }}
  * />
  */
-class RemoteTable extends React.Component<RemoteTableProp, RemoteTableState> {
+class RemoteTable extends React.Component<RemoteTableInternalProps, RemoteTableState> {
   ref: React.RefObject<HTMLDivElement | null>;
   resizeObserver: ResizeObserver | null = null;
 
@@ -101,7 +112,7 @@ class RemoteTable extends React.Component<RemoteTableProp, RemoteTableState> {
     showHeader: true
   };
 
-  constructor(props: RemoteTableProp) {
+  constructor(props: RemoteTableInternalProps) {
     super(props);
     this.ref = React.createRef();
     this.loadingData = this.loadingData.bind(this);
@@ -146,7 +157,7 @@ class RemoteTable extends React.Component<RemoteTableProp, RemoteTableState> {
     }
   }
 
-  componentDidUpdate(prevProps: RemoteTableProp) {
+  componentDidUpdate(prevProps: RemoteTableInternalProps) {
     const { queryParam, modelName } = this.props;
     if (
       !compare(prevProps.queryParam, queryParam) ||
@@ -331,9 +342,10 @@ class RemoteTable extends React.Component<RemoteTableProp, RemoteTableState> {
    */
   handleMobileCardClick(record: any, event: React.MouseEvent<HTMLElement>) {
     const target = event.target as HTMLElement | null;
+    const prefixCls = this.props.antPrefixCls || 'ant';
     if (
       target?.closest(
-        'a, button, input, textarea, select, [role="button"], .card-actions, .remote-table-card__selector, .ant-checkbox-wrapper, .ant-radio-wrapper'
+        `a, button, input, textarea, select, [role="button"], .card-actions, .remote-table-card__selector, .${prefixCls}-checkbox-wrapper, .${prefixCls}-radio-wrapper`
       )
     ) {
       return;
@@ -382,6 +394,7 @@ class RemoteTable extends React.Component<RemoteTableProp, RemoteTableState> {
     const nextKeySet = new Set(nextKeys);
     const selectedRows = records.filter((item) => nextKeySet.has(this.getRowKey(item)));
 
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- 向后兼容调用方传入的 rowSelection.onSelectAll 回调
     rowSelection.onSelectAll?.(nextSelected, selectedRows, changeRows);
     rowSelection.onChange?.(nextKeys, selectedRows, { type: 'all' });
   }
@@ -615,9 +628,10 @@ class RemoteTable extends React.Component<RemoteTableProp, RemoteTableState> {
     const records: any[] = pageData.data || [];
     const selectedRowKeys = this.getSelectedRowKeys();
     const selectedKeySet = new Set(selectedRowKeys);
+    const prefixCls = this.props.antPrefixCls || 'ant';
 
     return (
-      <div ref={this.ref} className='remote_table_box'>
+      <div ref={this.ref} className={joinClassNames('remote_table_box', this.props.styleHashId)}>
         <Grid onChange={this.handleGridChange} />
         {children && (
           <div className='romote_table_menu_box'>
@@ -651,10 +665,10 @@ class RemoteTable extends React.Component<RemoteTableProp, RemoteTableState> {
                     showSizeChanger={false}
                     itemRender={(_page, type, originalElement) => {
                       if (type === 'prev') {
-                        return <a className="ant-pagination-item-link">上一页</a>;
+                        return <a className={`${prefixCls}-pagination-item-link`}>上一页</a>;
                       }
                       if (type === 'next') {
-                        return <a className="ant-pagination-item-link">下一页</a>;
+                        return <a className={`${prefixCls}-pagination-item-link`}>下一页</a>;
                       }
                       return originalElement;
                     }}
@@ -684,18 +698,27 @@ class RemoteTable extends React.Component<RemoteTableProp, RemoteTableState> {
   }
 }
 
-function stateMapProps(state: any, props: RemoteTableProp) {
-  const { modelName } = props;
-  let { dataStore } = props;
-  if (!dataStore) {
-    dataStore = RemoteTable.defaultProps.dataStore;
-  }
-  const tableModel = state[modelName] || {};
-  return {
-    loading: tableModel.loading,
-    pageData: tableModel[dataStore],
-  };
+/**
+ * 远程数据表格主题样式与 Redux 状态包装组件
+ * @param props 远程数据表格属性
+ * @returns 远程数据表格组件
+ */
+function RemoteTableWithStyle(props: RemoteTableProp) {
+  const { hashId, antPrefixCls } = useRemoteTableStyle();
+  const dataStore = props.dataStore || RemoteTable.defaultProps.dataStore;
+  const storeLoading = useSelector((state: any) => state[props.modelName]?.loading);
+  const storePageData = useSelector((state: any) => state[props.modelName]?.[dataStore]);
+  const storeDispatch = useDispatch<Dispatch<PayloadAction>>();
+  return (
+    <RemoteTable
+      {...props}
+      loading={props.loading ?? storeLoading}
+      pageData={props.pageData ?? storePageData}
+      dispatch={props.dispatch ?? storeDispatch}
+      styleHashId={hashId}
+      antPrefixCls={antPrefixCls}
+    />
+  );
 }
 
-const connector = connect(stateMapProps);
-export default connector(RemoteTable);
+export default RemoteTableWithStyle;

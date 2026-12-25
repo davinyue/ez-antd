@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
-import { createStore } from 'redux';
+import { legacy_createStore as createStore } from 'redux';
 import type { TableProps } from 'antd';
 import RemoteTable from './RemoteTable';
 
@@ -11,86 +11,90 @@ let dividerProps: any;
 let resizeCallback: ResizeObserverCallback;
 let gridOnChange: ((type: string) => void) | undefined;
 
-vi.mock('antd', () => ({
-  Table: (props: TableProps<any>) => {
-    tableProps = props;
-    return <div data-testid="remote-table" />;
-  },
-  Divider: (props: any) => {
-    dividerProps = props;
-    return <div />;
-  },
-  Card: ({
-    children,
-    className,
-    onClick,
-  }: {
-    children: React.ReactNode;
-    className?: string;
-    onClick?: React.MouseEventHandler<HTMLDivElement>;
-  }) => (
-    <div className={className} onClick={onClick}>
-      {children}
-    </div>
-  ),
-  Pagination: () => <div />,
-  Checkbox: ({
-    children,
-    checked,
-    indeterminate,
-    disabled,
-    onChange,
-  }: {
-    children?: React.ReactNode;
-    checked?: boolean;
-    indeterminate?: boolean;
-    disabled?: boolean;
-    onChange?: (e: any) => void;
-  }) => (
-    <label className="ant-checkbox-wrapper">
-      <input
-        type="checkbox"
-        checked={Boolean(checked)}
-        data-indeterminate={String(Boolean(indeterminate))}
-        disabled={disabled}
-        onChange={(e) => onChange?.({ target: e.target, nativeEvent: e.nativeEvent })}
-      />
-      {children}
-    </label>
-  ),
-  Radio: ({
-    children,
-    checked,
-    disabled,
-    onChange,
-  }: {
-    children?: React.ReactNode;
-    checked?: boolean;
-    disabled?: boolean;
-    onChange?: (e: any) => void;
-  }) => (
-    <label className="ant-radio-wrapper">
-      <input
-        type="radio"
-        checked={Boolean(checked)}
-        disabled={disabled}
-        onChange={(e) => onChange?.({ target: e.target, nativeEvent: e.nativeEvent })}
-      />
-      {children}
-    </label>
-  ),
-  Spin: ({
-    spinning,
-    children,
-  }: {
-    spinning?: boolean;
-    children?: React.ReactNode;
-  }) => (
-    <div data-testid="remote-table-spin" data-spinning={String(Boolean(spinning))}>
-      {children}
-    </div>
-  ),
-}));
+vi.mock('antd', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('antd')>();
+  return {
+    ...actual,
+    Table: (props: TableProps<any>) => {
+      tableProps = props;
+      return <div data-testid="remote-table" />;
+    },
+    Divider: (props: any) => {
+      dividerProps = props;
+      return <div />;
+    },
+    Card: ({
+      children,
+      className,
+      onClick,
+    }: {
+      children: React.ReactNode;
+      className?: string;
+      onClick?: React.MouseEventHandler<HTMLDivElement>;
+    }) => (
+      <div className={className} onClick={onClick}>
+        {children}
+      </div>
+    ),
+    Pagination: () => <div />,
+    Checkbox: ({
+      children,
+      checked,
+      indeterminate,
+      disabled,
+      onChange,
+    }: {
+      children?: React.ReactNode;
+      checked?: boolean;
+      indeterminate?: boolean;
+      disabled?: boolean;
+      onChange?: (e: any) => void;
+    }) => (
+      <label className="ant-checkbox-wrapper">
+        <input
+          type="checkbox"
+          checked={Boolean(checked)}
+          data-indeterminate={String(Boolean(indeterminate))}
+          disabled={disabled}
+          onChange={(e) => onChange?.({ target: e.target, nativeEvent: e.nativeEvent })}
+        />
+        {children}
+      </label>
+    ),
+    Radio: ({
+      children,
+      checked,
+      disabled,
+      onChange,
+    }: {
+      children?: React.ReactNode;
+      checked?: boolean;
+      disabled?: boolean;
+      onChange?: (e: any) => void;
+    }) => (
+      <label className="ant-radio-wrapper">
+        <input
+          type="radio"
+          checked={Boolean(checked)}
+          disabled={disabled}
+          onChange={(e) => onChange?.({ target: e.target, nativeEvent: e.nativeEvent })}
+        />
+        {children}
+      </label>
+    ),
+    Spin: ({
+      spinning,
+      children,
+    }: {
+      spinning?: boolean;
+      children?: React.ReactNode;
+    }) => (
+      <div data-testid="remote-table-spin" data-spinning={String(Boolean(spinning))}>
+        {children}
+      </div>
+    ),
+  };
+});
 
 vi.mock('../Grid', () => ({
   default: ({ onChange }: { onChange?: (type: string) => void }) => {
@@ -244,6 +248,7 @@ describe('RemoteTable', () => {
           selectedRowKeys: ['prev-page-id', '1'],
           getCheckboxProps: (record) => ({ disabled: record.id === '3' }),
           onSelect,
+          // eslint-disable-next-line @typescript-eslint/no-deprecated -- 兼容测试：验证移动端全选仍透传旧 rowSelection.onSelectAll 回调
           onSelectAll,
           onChange,
         },

@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import { Button } from 'antd';
 import { CloseOutlined } from '@ant-design/icons';
-import './MobileFilterDrawer.less';
+import { useMobileFilterDrawerStyle } from './MobileFilterDrawer.styles';
 
 /** 移动端/窄屏底部筛选抽屉属性 */
 export interface MobileFilterDrawerProps {
@@ -30,11 +30,12 @@ export interface MobileFilterDrawerProps {
  */
 function MobileFilterDrawer(props: MobileFilterDrawerProps) {
   const { open, disabled, drawerRef, hostRef, onClose, onReset, onConfirm } = props;
+  const { hashId, cx } = useMobileFilterDrawerStyle();
 
   const content = (
     <div
       ref={drawerRef}
-      className={`ez-mobile-filter-drawer${open ? ' ez-mobile-filter-drawer--open' : ''}`}
+      className={cx('ez-mobile-filter-drawer', open && 'ez-mobile-filter-drawer--open', hashId)}
       role='dialog'
       aria-modal={open}
       aria-label='全部筛选条件'
