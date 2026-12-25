@@ -972,14 +972,17 @@ describe('AppLayout CSS-in-JS 主题适配', () => {
       </ConfigProvider>,
     );
 
-    expect(parentPostMessage).toHaveBeenCalledTimes(1);
-    expect(parentPostMessage).toHaveBeenCalledWith(
+    const themeRequestCalls = parentPostMessage.mock.calls.filter(
+      ([data]) => (data as { type?: string } | undefined)?.type === EZ_THEME_SYNC_REQUEST_TYPE,
+    );
+    expect(themeRequestCalls).toHaveLength(1);
+    expect(themeRequestCalls[0]).toEqual([
       {
         type: EZ_THEME_SYNC_REQUEST_TYPE,
         storageKey: EZ_THEME_SYNC_STORAGE_KEY,
       },
       window.location.origin,
-    );
+    ]);
 
     fireEvent.click(screen.getByRole('button', { name: '子页面加一' }));
     fireEvent.click(screen.getByRole('button', { name: '子页面加一' }));
@@ -1168,7 +1171,10 @@ describe('AppLayout CSS-in-JS 主题适配', () => {
       </AntdConfigProvider>,
     );
 
-    expect(parentPostMessage).not.toHaveBeenCalled();
+    const themeRequestCalls = parentPostMessage.mock.calls.filter(
+      ([data]) => (data as { type?: string } | undefined)?.type === EZ_THEME_SYNC_REQUEST_TYPE,
+    );
+    expect(themeRequestCalls).toHaveLength(0);
 
     act(() => {
       window.dispatchEvent(
@@ -1243,7 +1249,11 @@ describe('AppLayout CSS-in-JS 主题适配', () => {
       );
     }).not.toThrow();
 
-    expect(parentPostMessage).toHaveBeenCalledTimes(1);
+    const themeRequestCalls = parentPostMessage.mock.calls.filter(
+      (args: unknown[]) =>
+        (args[0] as { type?: string } | undefined)?.type === EZ_THEME_SYNC_REQUEST_TYPE,
+    );
+    expect(themeRequestCalls).toHaveLength(1);
     const probe = screen.getByTestId('restricted-iframe-probe');
     expect(probe).toHaveAttribute('data-bg-layout', lightDefaultTokens.colorBgLayout);
     expect(probe).toHaveAttribute('data-color-primary', lightDefaultTokens.colorPrimary);

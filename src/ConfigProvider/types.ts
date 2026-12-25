@@ -1,3 +1,5 @@
+import type { FeaturePointInspectConfig } from '../FeaturePointInspect/types';
+
 /**
  * HTTP 请求配置接口
  */
@@ -103,7 +105,7 @@ export interface RoutePermissionConfig {
   /**
    * 所需权限 ID
    * - string: 必须拥有该权限
-   * - string[]: 拥有其中任意一个权限即可
+   * - string[]: 拥有其中任意一个权限即可（空数组 [] 等同于 undefined，表示无需权限）
    * - undefined: 不需要权限验证（但可能需要登录，取决于 requiresAuthentication）
    */
   permissionIds?: string | string[];
@@ -159,7 +161,7 @@ export interface FeaturePointPermissionConfig {
   /**
    * 所需权限 ID
    * - string: 必须拥有该权限
-   * - string[]: 拥有其中任意一个权限即可
+   * - string[]: 拥有其中任意一个权限即可（空数组 [] 等同于 undefined，表示无需权限）
    * - undefined: 不需要权限验证（但可能需要登录，取决于 requiresAuthentication）
    */
   permissionIds?: string | string[];
@@ -270,4 +272,8 @@ export interface EzAntdConfig {
    * @default '/403'
    */
   forbiddenPath?: string;
+  /**
+   * 功能点巡检探针配置（默认开启；设为 false 或 enabled: false 可禁用）
+   */
+  featurePointInspect?: boolean | FeaturePointInspectConfig;
 }

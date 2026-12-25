@@ -1,3 +1,4 @@
+import { evaluateAccess } from '../ConfigProvider';
 import type { MenuDef } from './SiderMenu';
 
 /**
@@ -31,13 +32,15 @@ export function createMenuPermissionChecker(
     if (menu.show === false) {
       return false;
     }
-    if (menu.permission !== undefined && hasPermission && !hasPermission(menu.permission)) {
-      return false;
-    }
-    if (menu.role !== undefined && hasRole && !hasRole(menu.role)) {
-      return false;
-    }
-    return true;
+    return evaluateAccess(
+      {
+        type: 'auth',
+        permission: menu.permission,
+        role: menu.role,
+        requireAuth: false,
+      },
+      { hasPermission, hasRole },
+    ).allowed;
   };
 }
 

@@ -449,10 +449,19 @@ const { isMobile, type } = useResponsive();
 - `hasPermission` / `hasRole`：权限与角色校验函数（支持 `string | string[] | undefined | null`）
 - `getRoutePermissions` / `getFeaturePointPermissions`：动态获取路由权限与功能点权限映射表
 - `loginPath`（默认 `'/login'`）/ `forbiddenPath`（默认 `'/403'`）
+- `featurePointInspect`：功能点巡检探针配置（`boolean | FeaturePointInspectConfig`，默认启用；支持 `enabled`、`allowedOrigins`、`channel`；将 `ConfigProvider` 放在 `BrowserRouter` / `HashRouter` 内时会自动读取 React Router 去 `basename` 后的真实路由）
 
-**导出权限工具函数**：`getFirstAccessibleRoute`、`getRoutePermission`、`getFeaturePointPermission`、`hasRoutePermission`、`hasFeaturePointPermission`、`hasAuthPermission`。
+**统一鉴权核心与 Hook**：
+- `evaluateAccess(target, config, options?)`：统一评估 `featurePoint`、`route` 与 `auth` 权限，返回结构化结果 `{ allowed, source, reason, configured?, requiredPermissions?, requiredRoles? }`（`reason` 支持 `'public' | 'unconfigured' | 'unauthenticated' | 'no_permission_required' | 'granted' | 'denied'`；`permissionIds: []` 等同于 `undefined`，表示无需权限）
+- `checkAccess(target, config)`：返回 `evaluateAccess(target, config).allowed` 布尔值
+- `useAccess()`：在组件中返回 `{ evaluate, check, canFeaturePoint, canRoute, canAuth }`（每次调用动态读取最新 `ConfigProvider` 配置，避免外部权限仓库变更产生过期闭包）
+- **其他权限工具函数**：`getFirstAccessibleRoute`、`getRoutePermission`、`getFeaturePointPermission`、`hasRoutePermission`、`hasFeaturePointPermission`、`normalizeAuthValues`
 
-#### Auth
+> **旧版 API 迁移提示**：`Auth`、`AuthProps`、`withAuth`、`WithAuthProps`、`hasAuthPermission`、`AuthPermissionOptions` 以及 `ActionButtonProps` 的 `permission` / `role` / `requireAuth`、`useAccess().canAuth` 均已标注 `@deprecated`。新业务请统一迁移至 `FeaturePoint`、`withRouteAuth`、`evaluateAccess` / `useAccess` 与 `featurePointCode`。
+
+#### Auth（`@deprecated`）
+
+> 请改用 `FeaturePoint` 组件进行基于功能点编码的权限控制。
 
 按登录态、权限标识或角色控制子元素渲染：
 - **Props**：`permission?: string | string[]`、`role?: string | string[]`、`requireAuth?: boolean`（默认 `true`）、`children`
@@ -465,13 +474,52 @@ const { isMobile, type } = useResponsive();
 
 #### FeaturePoint
 
-按功能点编码 `code` 从 `getFeaturePointPermissions()` 查询规则并控制子元素显隐：
-- **Props**：`code: string`（必需）、`children`
+按功能点编码 `code` 从 `getFeaturePointPermissions()` 查询规则并控制子元素显隐；同时作为方案四巡检探针的采集节点，向子元素透传 `data-ez-fp-code`（巡检激活态下额外注入 `data-ez-fp-state`、`data-ez-fp-hint`、`data-ez-fp-selected`、`data-ez-fp-hidden`）。
+- **Props**：`code: string`（必需）、`componentHint?: string`（巡检来源提示）、`children`
+- **默认规则**：未配置的功能点默认**需要登录但不需要权限**；`permissionIds: []` 与 `undefined` 等价（仅需登录）。
 
 ```tsx
-<FeaturePoint code="user.create">
+<FeaturePoint code="user.create" componentHint="UserToolbar">
   <Button type="primary">新增用户</Button>
 </FeaturePoint>
+```
+
+#### FeaturePointInspect（方案四功能点巡检探针）
+
+面向微前端 / 门户 `iframe` 架构的非侵入式页面功能点发现、权限状态预览与点选定位能力：
+- **子应用侧**：`ConfigProvider` 默认自动挂载 `FeaturePointInspectProvider`，收集 `FeaturePoint`、`SearchBar`（`addMenuCode` / `deleteMenuCode` / `extraActions[].featurePointCode`）、`TableActions`（桌面与移动端 `MobileActionSheet`）以及命令式 `hasFeaturePointPermission` / `evaluateAccess({ type: 'featurePoint', code })` 调用，并向安全同源或 `allowedOrigins` 白名单内的父门户上报 `ready`、`snapshot`、`select` 事件。
+- **门户宿主侧**：提供 `useFeaturePointInspectHost({ activeTabKey, channel, allowedOrigins, onSelect, onSnapshot })` Hook，支持 `registerIframe`、`pruneIframes`、`enterInspect`、`exitInspect`、`setInspectMode`（`'inspect' | 'interact'`）、`setRolePreview`（纯内存预览登录态与权限，不篡改业务会话）、`highlightCode`、`syncPermissions`、`requestSnapshot`，并内置激活页签严格隔离与非通配符 Origin 安全校验。
+- **协议与辅助导出**：`EZ_FP_INSPECT_CHANNEL`、`EZ_FP_INSPECT_HOST_MESSAGE_TYPE`、`EZ_FP_INSPECT_PROBE_MESSAGE_TYPE`、`isInspectOriginAllowed`、`normalizeInspectPathname`、`isInspectHostMessage`、`isInspectProbeMessage`、`createInspectHostMessage`、`createInspectProbeMessage`、`postInspectHostMessage`、`postInspectProbeMessage`、`useFeaturePointInspect`。
+
+#### FeaturePointInspector（通用应用内功能点可视化标注器）
+
+内置悬浮可拖拽工具条、可搜索角色视角选择器、本页功能点审计清单及配置抽屉，支持桌面 / 平板 / 手机三端自适应与亮暗主题自动适配；当子应用被外层门户宿主通过 `postMessage` 接管巡检控制（`inspect.hostConnected === true`）时默认自动隐身退让，避免双工具条冲突。
+
+- **开箱对接 `easy-auth-client`**：未传 `adapter` 时自动复用 `ConfigProvider` 中的 `request` / `responseIsSuccess`，调用 `createEasyAuthClientInspectorAdapter({ basePath })` 对接 `/featurePointInspect/**` 接口。
+- **核心 Props（`FeaturePointInspectorProps`）**：`adapter?`、`apiBasePath?`（默认 `'/featurePointInspect'`）、`capabilities?`、`hideWhenHostConnected?`（默认 `true`）、`storageKey?`、`onPermissionsSynced?`、`onRoutesSynced?`。
+- **配套工具导出**：`createEasyAuthClientInspectorAdapter`、`matchRouteForPathname`、`buildFeaturePointPermissionMap`、`buildRoutePermissionMap`、`filterRolesByKeyword`。
+
+```tsx
+import { ConfigProvider, FeaturePointInspector } from 'ez-react-antd';
+
+<ConfigProvider
+  value={{
+    request,
+    isAuthenticated: () => session.isAuthenticated(),
+    hasPermission: (perm) => session.hasPermission(perm),
+    getRoutePermissions: () => session.getRoutePermissions(),
+    getFeaturePointPermissions: () => session.getFeaturePointPermissions(),
+  }}
+>
+  <AppLayout menus={menus}>
+    <Routes />
+  </AppLayout>
+  {/* 业务应用无需自建弹窗和表单，自动对接 /featurePointInspect/** 并在门户接管时自动隐藏 */}
+  <FeaturePointInspector
+    onPermissionsSynced={(permissionMap) => session.setFeaturePointPermissions(permissionMap)}
+    onRoutesSynced={(routePermissionMap) => session.setRoutePermissions(routePermissionMap)}
+  />
+</ConfigProvider>;
 ```
 
 ---
@@ -539,9 +587,9 @@ const { isMobile, type } = useResponsive();
 
 #### SearchBar
 
-与 Redux 集成的自适应搜索栏：宽屏（`>= 600px`）自动呈现单行轻量筛选 + 更多筛选浮层与已选条件条，窄屏/移动端（`< 600px`）自动切换为紧凑搜索条 + 底部筛选抽屉。
+与 Redux 集成的自适应搜索栏：桌面端视口（`>= 600px`）自动呈现单行轻量筛选 + 更多筛选浮层与已选条件条（按容器宽度自动折叠，桌面窄容器下仍保持浮层形态），移动端视口（`< 600px`）自动切换为紧凑搜索条 + 底部筛选抽屉；支持通过 `mobileMode`（`'auto' | 'desktop' | 'mobile'`）显式控制展示形态。
 
-- **核心 Props（`SearchBarProps`）**：`modelName`（必需）、`paramName`、`dataStore`、`queryMethod`、`onValuesChange`、`onSearch`、`disabled`、`showAddMenu` / `addMenuCode` / `addMenuName` / `addMenuIcon` / `showAddMenuIcon` / `onClickAdd`、`showDeleteMenu` / `deleteMenuCode` / `deleteMenuName` / `onClickDelete`。
+- **核心 Props（`SearchBarProps`）**：`modelName`（必需）、`paramName`、`dataStore`、`queryMethod`、`onValuesChange`、`onSearch`、`disabled`、`mobileMode`、`showAddMenu` / `addMenuCode` / `addMenuName` / `addMenuIcon` / `showAddMenuIcon` / `onClickAdd`、`showDeleteMenu` / `deleteMenuCode` / `deleteMenuName` / `onClickDelete`。
 - 注：`moreItem` 已标记 `@deprecated`，请将所有 `SearchBar.Item` 按优先级直接写在 `children` 中，组件会按容器宽度自动折叠。
 
 ```tsx
@@ -602,7 +650,7 @@ const { isMobile, type } = useResponsive();
 | `withRoute` | 为类组件注入 `navigate`、`location`、`params`、`searchParams`、`setSearchParams` |
 | `withRedux` | 将 Redux state 与 `dispatch` 映射到组件 props |
 | `withEzAntdConfig` | 为类组件注入 `ezAntdConfig` 与 `updateEzAntdConfig` |
-| `withAuth` | 按登录态、`permission` / `role` 鉴权，未通过时重定向至 `loginPath` 或 `forbiddenPath` |
+| `withAuth` | **（`@deprecated`）** 按登录态、`permission` / `role` 鉴权，未通过时重定向至 `loginPath` 或 `forbiddenPath`；请改用 `withRouteAuth` |
 | `withRouteAuth` | 根据当前路由路径与 `getRoutePermissions()` 配置自动鉴权拦截 |
 
 ---

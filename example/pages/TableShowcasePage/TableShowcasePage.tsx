@@ -39,8 +39,18 @@ const TableShowcasePage: React.FC = () => {
   const [selectionType, setSelectionType] = useState<'checkbox' | 'radio'>('checkbox');
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
 
-  const [searchBarContainerWidth, setSearchBarContainerWidth] = useState<string>('100%');
+  const [searchBarPreviewPreset, setSearchBarPreviewPreset] = useState<
+    'wide' | 'medium' | 'narrowDesktop' | 'mobile'
+  >('wide');
   const [mobileActionsWidth, setMobileActionsWidth] = useState<number>(300);
+
+  const searchBarContainerWidth =
+    searchBarPreviewPreset === 'wide'
+      ? '100%'
+      : searchBarPreviewPreset === 'medium'
+        ? '700px'
+        : '460px';
+  const searchBarMobileMode = searchBarPreviewPreset === 'mobile' ? 'mobile' : 'auto';
 
   const buildRowActions = (record: DemoUser): ActionConfig[] => [
     {
@@ -312,18 +322,19 @@ const TableShowcasePage: React.FC = () => {
         </DemoSection>
 
         <DemoSection
-          title="2. SearchBar 容器宽度响应式模拟"
-          description="SearchBar 使用 ResizeObserver 监听自身容器宽度：>=600px 显示单行 LightFilter + 更多筛选浮层；<600px 自动切换为快捷搜索 + 底部筛选抽屉。"
+          title="2. SearchBar 响应式容器与模式模拟"
+          description="SearchBar 按视口宽度（<600px）判定移动端底部筛选抽屉，按 ResizeObserver 监听容器宽度计算桌面端内联项与浮层折叠；桌面窄容器保持浮层形态，也可通过 mobileMode 显式预览移动端抽屉。"
           extra={
             <Radio.Group
               size="small"
               optionType="button"
-              value={searchBarContainerWidth}
-              onChange={(e) => setSearchBarContainerWidth(e.target.value)}
+              value={searchBarPreviewPreset}
+              onChange={(e) => setSearchBarPreviewPreset(e.target.value)}
               options={[
-                { label: '桌面宽屏 (100%)', value: '100%' },
-                { label: '中屏浮层 (700px)', value: '700px' },
-                { label: '移动端抽屉 (460px)', value: '460px' },
+                { label: '桌面宽屏 (100%)', value: 'wide' },
+                { label: '中屏浮层 (700px)', value: 'medium' },
+                { label: '桌面窄面板 (460px)', value: 'narrowDesktop' },
+                { label: '移动端抽屉 (460px)', value: 'mobile' },
               ]}
             />
           }
@@ -334,6 +345,7 @@ const TableShowcasePage: React.FC = () => {
           >
             <SearchBar
               modelName="searchDemo"
+              mobileMode={searchBarMobileMode}
               showAddMenu
               addMenuName="新建条目"
               onClickAdd={() => messageApi.info('触发新建条目')}

@@ -12,10 +12,13 @@ import {
   ExclamationCircleOutlined
 } from '@ant-design/icons';
 import {
-  hasAuthPermission,
-  hasFeaturePointPermission,
-  type EzAntdConfig
+  evaluateAccess,
+  type EzAntdConfig,
 } from '../ConfigProvider';
+import {
+  resolveInspectVisualState,
+  type FeaturePointInspectVisualState,
+} from '../FeaturePointInspect';
 import type { ActionButtonProps } from './ActionButton';
 import type { EzAppFeedback } from '../theme';
 
@@ -83,6 +86,10 @@ export interface ResolvedTableAction {
   danger: boolean;
   /** 是否禁用 */
   disabled: boolean;
+  /** 功能点编码（当配置了 featurePointCode 时透传供巡检探针绑定） */
+  featurePointCode?: string;
+  /** 巡检态下的视觉状态 */
+  inspectState?: FeaturePointInspectVisualState;
   /** 二次确认配置 */
   confirm?: ActionButtonProps['confirm'];
   /** 点击回调 */
@@ -193,22 +200,33 @@ export function isTableActionVisible(
   }
 
   if (action.featurePointCode) {
-    return hasFeaturePointPermission(action.featurePointCode, config);
+    return evaluateAccess(
+      { type: 'featurePoint', code: action.featurePointCode },
+      config,
+    ).allowed;
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- 兼容旧版 permission/role/requireAuth 属性
+  const legacyPermission = action.permission;
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- 兼容旧版 permission/role/requireAuth 属性
+  const legacyRole = action.role;
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- 兼容旧版 permission/role/requireAuth 属性
+  const legacyRequireAuth = action.requireAuth;
+
   if (
-    action.permission !== undefined ||
-    action.role !== undefined ||
-    (action.requireAuth !== undefined && action.requireAuth !== true)
+    legacyPermission !== undefined ||
+    legacyRole !== undefined ||
+    (legacyRequireAuth !== undefined && legacyRequireAuth !== true)
   ) {
-    return hasAuthPermission(
+    return evaluateAccess(
       {
-        permission: action.permission,
-        role: action.role,
-        requireAuth: action.requireAuth
+        type: 'auth',
+        permission: legacyPermission,
+        role: legacyRole,
+        requireAuth: legacyRequireAuth,
       },
-      config
-    );
+      config,
+    ).allowed;
   }
 
   return true;
@@ -220,17 +238,65 @@ export function isTableActionVisible(
  *
  * @param actions 原始操作配置列表
  * @param config 全局配置对象
+ * @param options 解析可选项（如巡检态下保留无权限功能点项）
  * @returns 解析后的可见操作列表
  */
 export function resolveTableActions(
   actions: ActionConfig[],
-  config: EzAntdConfig
+  config: EzAntdConfig,
+  options?: {
+    /** 巡检模式下是否保留无权限的功能点操作项用于高亮展示 */
+    includeDeniedFeaturePoints?: boolean;
+  },
 ): ResolvedTableAction[] {
   const resolved: ResolvedTableAction[] = [];
 
   actions.forEach((action, index) => {
-    if (!isTableActionVisible(action, config)) {
+    if (action.isShow !== undefined && !action.isShow) {
       return;
+    }
+
+    let featurePointCode: string | undefined;
+    let inspectState: FeaturePointInspectVisualState | undefined;
+
+    if (action.featurePointCode) {
+      const evaluation = evaluateAccess(
+        { type: 'featurePoint', code: action.featurePointCode },
+        config,
+        { skipInspectRecord: true },
+      );
+      if (!evaluation.allowed && !options?.includeDeniedFeaturePoints) {
+        return;
+      }
+      featurePointCode = action.featurePointCode;
+      inspectState = resolveInspectVisualState(evaluation);
+    } else {
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- 兼容旧版 permission/role/requireAuth 属性
+      const legacyPermission = action.permission;
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- 兼容旧版 permission/role/requireAuth 属性
+      const legacyRole = action.role;
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- 兼容旧版 permission/role/requireAuth 属性
+      const legacyRequireAuth = action.requireAuth;
+
+      if (
+        legacyPermission !== undefined ||
+        legacyRole !== undefined ||
+        (legacyRequireAuth !== undefined && legacyRequireAuth !== true)
+      ) {
+        if (
+          !evaluateAccess(
+            {
+              type: 'auth',
+              permission: legacyPermission,
+              role: legacyRole,
+              requireAuth: legacyRequireAuth,
+            },
+            config,
+          ).allowed
+        ) {
+          return;
+        }
+      }
     }
 
     const preset = PRESET_ACTIONS[action.type];
@@ -260,6 +326,7 @@ export function resolveTableActions(
       className: finalClassName,
       danger,
       disabled: Boolean(action.disabled),
+      ...(featurePointCode ? { featurePointCode, inspectState } : {}),
       confirm: action.confirm,
       onClick: action.onClick
     });

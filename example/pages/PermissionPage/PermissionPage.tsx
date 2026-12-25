@@ -15,12 +15,14 @@ import {
 import {
   Auth,
   FeaturePoint,
+  evaluateAccess,
   getFeaturePointPermission,
   getFirstAccessibleRoute,
   getRoutePermission,
   hasAuthPermission,
   hasFeaturePointPermission,
   hasRoutePermission,
+  useAccess,
   useConfig,
 } from 'ez-react-antd';
 import DemoSection from '../../components/DemoSection';
@@ -39,10 +41,11 @@ const CANDIDATE_ROUTES = [
 ];
 
 /**
- * ConfigProvider、Auth、FeaturePoint 与权限辅助函数示例页
+ * ConfigProvider、useAccess、evaluateAccess、FeaturePoint 与旧版 Auth 迁移对比示例页
  */
 const PermissionPage: React.FC = () => {
   const config = useConfig();
+  const access = useAccess();
   const { auth, setIsAuthenticated, setPermissions, setRoles, applyRolePreset } = useExampleDemo();
 
   const currentPreset: RolePresetKey = !auth.isAuthenticated
@@ -76,17 +79,17 @@ const PermissionPage: React.FC = () => {
   return (
     <div className="permission-page">
       <PageHeader
-        title="全局配置与权限控制"
-        subtitle="通过 ConfigProvider 与 useUpdateConfig 动态更新登录态、权限与角色，实时驱动 Auth、FeaturePoint 及全部权限辅助函数。"
+        title="全局配置与统一权限控制"
+        subtitle="通过 ConfigProvider、useAccess 与 evaluateAccess 驱动 FeaturePoint 功能点鉴权与路由鉴权，并支持方案四功能点巡检探针（data-ez-fp-code）。"
         components={[
           'ConfigProvider',
           'useConfig',
           'useUpdateConfig',
-          'Auth',
+          'useAccess',
+          'evaluateAccess',
           'FeaturePoint',
           'hasRoutePermission',
           'hasFeaturePointPermission',
-          'hasAuthPermission',
           'getFirstAccessibleRoute',
         ]}
       />
@@ -149,75 +152,16 @@ const PermissionPage: React.FC = () => {
         <Row gutter={[16, 16]}>
           <Col xs={24} lg={12}>
             <DemoSection
-              title="Auth 权限/角色控制组件"
-              description="根据 requireAuth、permission 和 role 决定是否渲染子元素，不满足条件时返回 null。"
-            >
-              <Space orientation="vertical" size={10} style={{ width: '100%' }}>
-                <div className="permission-page__guard-slot">
-                  <Text type="secondary">requireAuth=false（公开可见）：</Text>
-                  <Auth requireAuth={false}>
-                    <Tag color="green">公开区块已渲染</Tag>
-                  </Auth>
-                </div>
-
-                <div className="permission-page__guard-slot">
-                  <Text type="secondary">仅需登录（requireAuth=true）：</Text>
-                  <Auth requireAuth>
-                    <Button size="small" type="primary">
-                      已登录用户个人中心
-                    </Button>
-                  </Auth>
-                  {!hasAuthPermission({ requireAuth: true }, config) && (
-                    <Tag color="default">未满足条件（已隐藏）</Tag>
-                  )}
-                </div>
-
-                <div className="permission-page__guard-slot">
-                  <Text type="secondary">单权限（permission=&quot;user:edit&quot;）：</Text>
-                  <Auth permission="user:edit">
-                    <Button size="small">编辑用户按钮</Button>
-                  </Auth>
-                  {!hasAuthPermission({ permission: 'user:edit' }, config) && (
-                    <Tag color="default">缺少 user:edit（已隐藏）</Tag>
-                  )}
-                </div>
-
-                <div className="permission-page__guard-slot">
-                  <Text type="secondary">多权限任一（user:delete / user:manage）：</Text>
-                  <Auth permission={['user:delete', 'user:manage']}>
-                    <Button size="small" danger>
-                      删除用户按钮
-                    </Button>
-                  </Auth>
-                  {!hasAuthPermission({ permission: ['user:delete', 'user:manage'] }, config) && (
-                    <Tag color="default">缺少删除/管理权限（已隐藏）</Tag>
-                  )}
-                </div>
-
-                <div className="permission-page__guard-slot">
-                  <Text type="secondary">角色校验（role=&quot;admin&quot;）：</Text>
-                  <Auth role="admin">
-                    <Tag color="gold">仅 admin 角色可见的高级配置</Tag>
-                  </Auth>
-                  {!hasAuthPermission({ role: 'admin' }, config) && (
-                    <Tag color="default">非 admin 角色（已隐藏）</Tag>
-                  )}
-                </div>
-              </Space>
-            </DemoSection>
-          </Col>
-
-          <Col xs={24} lg={12}>
-            <DemoSection
-              title="FeaturePoint 功能点权限组件"
-              description="通过功能点编码 code 从 ConfigProvider.getFeaturePointPermissions() 动态读取规则并判定显隐。"
+              title="FeaturePoint 功能点权限与结构化评估（推荐）"
+              description="通过 useAccess() / evaluateAccess() 返回 reason、configured、requiredPermissions 等结构化评估信息，FeaturePoint 会向子元素注入 data-ez-fp-code 供巡检探针识别。"
             >
               <Space orientation="vertical" size={10} style={{ width: '100%' }}>
                 {featureCodes.map((item) => {
+                  const evaluation = access.evaluate({ type: 'featurePoint', code: item.code });
                   const allowed = hasFeaturePointPermission(item.code, config);
                   const rule = getFeaturePointPermission(
                     item.code,
-                    config.getFeaturePointPermissions?.()
+                    config.getFeaturePointPermissions?.(),
                   );
                   return (
                     <div key={item.code} className="permission-page__guard-slot">
@@ -225,12 +169,17 @@ const PermissionPage: React.FC = () => {
                         <Text strong>{item.code}</Text>
                         <Text type="secondary" style={{ fontSize: 12 }}>
                           {item.label}
-                          {rule ? ` · 配置项存在` : ' · 未配置'}
+                          {rule ? ' · 已配置规则' : ' · 未配置'}
+                          {` · reason=${evaluation.reason}`}
+                          {` · configured=${String(evaluation.configured)}`}
+                          {evaluation.requiredPermissions?.length
+                            ? ` · required=${evaluation.requiredPermissions.join(',')}`
+                            : ''}
                         </Text>
                       </Space>
                       <div>
-                        <FeaturePoint code={item.code}>
-                          <Tag color="success">FeaturePoint 放行</Tag>
+                        <FeaturePoint code={item.code} componentHint="PermissionPage.demo">
+                          <Tag color="success">FeaturePoint 放行（含 data-ez-fp-code）</Tag>
                         </FeaturePoint>
                         {!allowed && <Tag color="error">已隐藏</Tag>}
                       </div>
@@ -241,10 +190,86 @@ const PermissionPage: React.FC = () => {
             </DemoSection>
           </Col>
 
+          <Col xs={24} lg={12}>
+            <DemoSection
+              title="旧版 Auth 权限/角色控制组件（@deprecated 兼容对比）"
+              description="Auth 与 hasAuthPermission 已标记 @deprecated，建议迁移至 FeaturePoint 与 useAccess().canFeaturePoint。"
+            >
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: 12 }}
+                title="迁移提示"
+                description="新业务请统一使用 <FeaturePoint code='...' /> 与 useAccess() / evaluateAccess()，仅历史存量代码保留 Auth / hasAuthPermission 兼容。"
+              />
+              <Space orientation="vertical" size={10} style={{ width: '100%' }}>
+                <div className="permission-page__guard-slot">
+                  <Text type="secondary">requireAuth=false（公开可见）：</Text>
+                  {/* eslint-disable-next-line @typescript-eslint/no-deprecated -- 示例页保留旧版 Auth 组件迁移对比 */}
+                  <Auth requireAuth={false}>
+                    <Tag color="green">公开区块已渲染</Tag>
+                  </Auth>
+                </div>
+
+                <div className="permission-page__guard-slot">
+                  <Text type="secondary">仅需登录（requireAuth=true）：</Text>
+                  {/* eslint-disable-next-line @typescript-eslint/no-deprecated -- 示例页保留旧版 Auth 组件迁移对比 */}
+                  <Auth requireAuth>
+                    <Button size="small" type="primary">
+                      已登录用户个人中心
+                    </Button>
+                  </Auth>
+                  {/* eslint-disable-next-line @typescript-eslint/no-deprecated -- 示例页保留旧版 hasAuthPermission 迁移对比 */}
+                  {!hasAuthPermission({ requireAuth: true }, config) && (
+                    <Tag color="default">未满足条件（已隐藏）</Tag>
+                  )}
+                </div>
+
+                <div className="permission-page__guard-slot">
+                  <Text type="secondary">单权限（permission=&quot;user:edit&quot;）：</Text>
+                  {/* eslint-disable-next-line @typescript-eslint/no-deprecated -- 示例页保留旧版 Auth 组件迁移对比 */}
+                  <Auth permission="user:edit">
+                    <Button size="small">编辑用户按钮</Button>
+                  </Auth>
+                  {/* eslint-disable-next-line @typescript-eslint/no-deprecated -- 示例页保留旧版 hasAuthPermission 迁移对比 */}
+                  {!hasAuthPermission({ permission: 'user:edit' }, config) && (
+                    <Tag color="default">缺少 user:edit（已隐藏）</Tag>
+                  )}
+                </div>
+
+                <div className="permission-page__guard-slot">
+                  <Text type="secondary">多权限任一（user:delete / user:manage）：</Text>
+                  {/* eslint-disable-next-line @typescript-eslint/no-deprecated -- 示例页保留旧版 Auth 组件迁移对比 */}
+                  <Auth permission={['user:delete', 'user:manage']}>
+                    <Button size="small" danger>
+                      删除用户按钮
+                    </Button>
+                  </Auth>
+                  {/* eslint-disable-next-line @typescript-eslint/no-deprecated -- 示例页保留旧版 hasAuthPermission 迁移对比 */}
+                  {!hasAuthPermission({ permission: ['user:delete', 'user:manage'] }, config) && (
+                    <Tag color="default">缺少删除/管理权限（已隐藏）</Tag>
+                  )}
+                </div>
+
+                <div className="permission-page__guard-slot">
+                  <Text type="secondary">角色校验（role=&quot;admin&quot;）：</Text>
+                  {/* eslint-disable-next-line @typescript-eslint/no-deprecated -- 示例页保留旧版 Auth 组件迁移对比 */}
+                  <Auth role="admin">
+                    <Tag color="gold">仅 admin 角色可见的高级配置</Tag>
+                  </Auth>
+                  {/* eslint-disable-next-line @typescript-eslint/no-deprecated -- 示例页保留旧版 hasAuthPermission 迁移对比 */}
+                  {!hasAuthPermission({ role: 'admin' }, config) && (
+                    <Tag color="default">非 admin 角色（已隐藏）</Tag>
+                  )}
+                </div>
+              </Space>
+            </DemoSection>
+          </Col>
+
           <Col xs={24}>
             <DemoSection
-              title="路由权限与辅助工具函数实时计算结果"
-              description="展示 getRoutePermission、hasRoutePermission 与 getFirstAccessibleRoute 在当前配置下的输出结果。"
+              title="路由权限与 evaluateAccess 实时评估结果"
+              description="展示 getRoutePermission、evaluateAccess({ type: 'route', path })、hasRoutePermission 与 getFirstAccessibleRoute 在当前配置下的输出结果。"
             >
               <Alert
                 type="info"
@@ -259,6 +284,7 @@ const PermissionPage: React.FC = () => {
                 column={{ xs: 1, md: 2 }}
                 items={routeCheckItems.map((path) => {
                   const routeRule = getRoutePermission(path, DEMO_ROUTE_PERMISSIONS);
+                  const evalResult = evaluateAccess({ type: 'route', path }, config);
                   const canVisit = hasRoutePermission(path, config);
                   return {
                     key: path,
@@ -268,6 +294,7 @@ const PermissionPage: React.FC = () => {
                         <Tag color={canVisit ? 'success' : 'error'}>
                           {canVisit ? '可访问' : '无权访问'}
                         </Tag>
+                        <Tag color="processing">{evalResult.reason}</Tag>
                         <Text type="secondary" style={{ fontSize: 12 }}>
                           {routeRule
                             ? `requiresAuth=${String(routeRule.requiresAuthentication)}, perm=${JSON.stringify(routeRule.permissionIds ?? '无')}`

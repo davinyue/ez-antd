@@ -170,12 +170,13 @@ class ConfigClassDemoInner extends React.Component<ConfigClassDemoProps> {
 
 const ConfigClassDemo = withEzAntdConfig(ConfigClassDemoInner);
 
-/** 4 & 5. withAuth / withRouteAuth 局部沙箱组件 */
+/** 4 & 5. withAuth（@deprecated 兼容演示） / withRouteAuth 局部沙箱组件 */
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- 示例页保留旧版 withAuth HOC 兼容演示，推荐迁移至 withRouteAuth
 const ProtectedAdminCard = withAuth(() => (
   <Alert
     type="success"
     showIcon
-    title="withAuth 校验通过"
+    title="withAuth 校验通过（兼容旧版，推荐迁移至 withRouteAuth）"
     description="当前用户已登录，且同时满足 permission='admin:panel' 与 role='admin' 要求。"
   />
 ));

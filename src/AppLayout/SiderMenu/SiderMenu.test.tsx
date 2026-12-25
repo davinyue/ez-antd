@@ -27,9 +27,13 @@ vi.mock('react-router', () => ({
   useNavigate: () => vi.fn(),
 }));
 
-vi.mock('../../ConfigProvider', () => ({
-  useConfig: () => ({}),
-}));
+vi.mock('../../ConfigProvider', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../ConfigProvider')>();
+  return {
+    ...actual,
+    useConfig: () => ({}),
+  };
+});
 
 describe('SiderMenu', () => {
   beforeEach(() => {

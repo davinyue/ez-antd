@@ -1,6 +1,10 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { EllipsisOutlined } from '@ant-design/icons';
 import { useConfig } from '../ConfigProvider';
+import {
+  buildFeaturePointDataAttrs,
+  useFeaturePointInspect,
+} from '../FeaturePointInspect';
 import { useResponsive } from '../Grid';
 import { useEzAppFeedback } from '../theme';
 import ActionButton from './ActionButton';
@@ -54,6 +58,9 @@ const TableActions: React.FC<TableActionsProps> = ({
 }) => {
   const { isMobile } = useResponsive();
   const config = useConfig();
+  const inspect = useFeaturePointInspect();
+  const { registerComponent } = inspect;
+  const instanceId = useId();
   const { hashId, cx } = useTableActionsStyle();
   const feedback = useEzAppFeedback();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -65,14 +72,44 @@ const TableActions: React.FC<TableActionsProps> = ({
     mobileMode === 'mobile' ? true : mobileMode === 'desktop' ? false : isMobile;
 
   // 直接基于当前配置解析可见操作，避免外部动态权限仓库变更时命中过期缓存
-  const visibleActions = isMobileView ? resolveTableActions(actions, config) : [];
+  const visibleActions = isMobileView
+    ? resolveTableActions(actions, config, {
+        includeDeniedFeaturePoints: inspect.active,
+      })
+    : [];
   const visibleActionsCount = visibleActions.length;
   const visibleActionsSignature = visibleActions
     .map(
       (action) =>
-        `${action.key}:${action.label}:${action.className}:${action.danger ? '1' : '0'}:${action.disabled ? '1' : '0'}`
+        `${action.key}:${action.label}:${action.className}:${action.danger ? '1' : '0'}:${action.disabled ? '1' : '0'}:${action.featurePointCode || ''}:${action.inspectState || ''}`
     )
     .join('|');
+  const mobileFeaturePointEntries = isMobileView
+    ? visibleActions
+        .filter((action): action is ResolvedTableAction & { featurePointCode: string } =>
+          Boolean(action.featurePointCode),
+        )
+        .map((action) => ({
+          key: action.key,
+          code: action.featurePointCode,
+        }))
+    : [];
+  const mobileFeaturePointKey = mobileFeaturePointEntries
+    .map((entry) => `${entry.key}:${entry.code}`)
+    .join('|');
+
+  useEffect(() => {
+    if (!isMobileView || !mobileFeaturePointKey) {
+      return undefined;
+    }
+    const cleanups = mobileFeaturePointEntries.map((entry) =>
+      registerComponent(`${instanceId}:${entry.key}`, entry.code, 'TableActions.mobile'),
+    );
+    return () => {
+      cleanups.forEach((cleanup) => cleanup());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅在移动端可见功能点编码集合变化时重新注册
+  }, [isMobileView, mobileFeaturePointKey, registerComponent, instanceId]);
 
   const shouldMeasure = isMobileView && visibleActionsCount > 1 && mobileMaxInline !== 0;
 
@@ -258,23 +295,35 @@ const TableActions: React.FC<TableActionsProps> = ({
         </div>
       )}
 
-      {inlineActions.map((action) => (
-        <button
-          key={action.key}
-          type="button"
-          disabled={action.disabled}
-          className={`table-actions__mobile-btn${action.danger ? ' table-actions__mobile-btn--danger' : ''}${action.className ? ` ${action.className}` : ''}${action.disabled ? ' table-actions__mobile-btn--disabled' : ''}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            void executeTableAction(action, record, feedback);
-          }}
-        >
-          <span className="table-actions__mobile-btn-icon" aria-hidden="true">
-            {action.icon}
-          </span>
-          <span className="table-actions__mobile-btn-label">{action.label}</span>
-        </button>
-      ))}
+      {inlineActions.map((action) => {
+        const fpDataAttrs = action.featurePointCode
+          ? buildFeaturePointDataAttrs({
+              code: action.featurePointCode,
+              inspectActive: inspect.active,
+              selectedCode: inspect.selectedCode,
+              visualState: action.inspectState,
+              componentHint: 'TableActions.mobile',
+            })
+          : undefined;
+        return (
+          <button
+            key={action.key}
+            type="button"
+            disabled={action.disabled}
+            {...fpDataAttrs}
+            className={`table-actions__mobile-btn${action.danger ? ' table-actions__mobile-btn--danger' : ''}${action.className ? ` ${action.className}` : ''}${action.disabled ? ' table-actions__mobile-btn--disabled' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              void executeTableAction(action, record, feedback);
+            }}
+          >
+            <span className="table-actions__mobile-btn-icon" aria-hidden="true">
+              {action.icon}
+            </span>
+            <span className="table-actions__mobile-btn-label">{action.label}</span>
+          </button>
+        );
+      })}
 
       {overflowActions.length > 0 && (
         <button
